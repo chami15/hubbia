@@ -1,6 +1,6 @@
 # Safra: gerente do dinheiro (desenho para aprovação)
 
-> **Status:** desenho de 2026-11-27, aprovado pelo chefe ("depois já comece fazendo"), com as correções dele do mesmo dia
+> **Status:** **S1 feita** (cadastro). Desenho de 2026-11-27, aprovado pelo chefe ("depois já comece fazendo"), com as correções dele do mesmo dia
 > (sem parcela mínima: o melhor parcelamento é pelo tempo de proveito e pelo peso na fatura; investir no mínimo 20%;
 > plano com reserva de emergência primeiro; pedidos de retirada da reserva). Substitui `docs/investimentos-proposta.md`.
 > Branch `feat/safra`, a partir da `feat/andares` (o 2º andar já existe e está vazio esperando o Safra).
@@ -231,6 +231,20 @@ todo agente (receita do `frontend/src/features/predio/AGENTS.md`).
 | **S6** | Relatório do mês (LLM) | Trava de um por mês com `call_count == 0`, gasto registrado, ticker na saída é rejeitado |
 
 Ordem: backend primeiro (S1 a S4), tela depois (S5), LLM por último (S6).
+
+### S1 como ficou (implementada, 2026-11-27)
+
+- `020_safra.sql`: `safra_caixinhas`, `safra_cartoes`, `safra_compromissos`, `safra_objetivos`, `safra_config`.
+  Simulações e retiradas ficam para a migration da S4, o relatório para a da S6 (como na Pauta, cada fase traz a sua).
+- Compromisso guarda o **primeiro mês** e o **total de parcelas**; "parcela 3 de 10" e "terminou" são conta sobre o mês
+  de referência, então nada envelhece. Parcelado que terminou sai da lista e continua no banco.
+- `resolvers/safra.py` + `routers/safra.py` (`/safra/caixinhas`, `/cartoes`, `/compromissos`, `/objetivos`, `/config`):
+  cadastro e edição com validação e frase legível (422), 404 do que não existe. Dinheiro em `Decimal`, centavo exato.
+  No PATCH, `null` só apaga o que pode ser apagado (vencimento, teto, prazo, renda e CDI digitados).
+- `safra_config` nasce com os padrões na primeira leitura: investir 20%, reserva de 6 meses, parcela até 15% do teto.
+- Seed: agente **Safra** (`especialidade: "safra"`, verde-broto `#84cc16`, provisório até a S5).
+- `tests/test_safra.py`: 37 testes (Postgres real); mutações conferidas (parcela do mês, último mês, `null` no PATCH,
+  vencimento em liquidez diária).
 
 ## Fora desta versão (backlog, com o porquê)
 

@@ -173,3 +173,22 @@ LIMIT %s;
 UPDATE safra_retiradas SET decisao = %s, decidida_em = now()
 WHERE id = %s AND decisao IS NULL
 RETURNING id;
+
+-- ---------------------------------------------------------------------------- S6: relatório do mês
+
+--QUERY: buscar_relatorio
+-- sem modelo, tokens nem custo: o que sai daqui vai para a tela (princípio 4)
+SELECT mes_referencia, relatorio, gerado_em FROM safra_relatorios WHERE mes_referencia = %s;
+
+--QUERY: inserir_relatorio
+INSERT INTO safra_relatorios (mes_referencia, relatorio, modelo, tokens_in, tokens_out, custo_usd)
+VALUES (%s, %s::jsonb, %s, %s, %s, %s)
+RETURNING id;
+
+--QUERY: simulacoes_do_mes
+SELECT descricao, valor_total, resultado->'veredito' AS veredito, decisao, parcelas_escolhidas
+FROM safra_simulacoes WHERE criada_em >= %s ORDER BY criada_em LIMIT 20;
+
+--QUERY: retiradas_do_mes
+SELECT valor, para_que, motivo, resultado->>'veredito' AS veredito, decisao
+FROM safra_retiradas WHERE criada_em >= %s ORDER BY criada_em LIMIT 10;

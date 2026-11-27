@@ -10,6 +10,7 @@ from pydantic import BaseModel, Field
 from resolvers import safra as resolver
 from resolvers import safra_carteira as carteira
 from resolvers import safra_planejamento as planejamento
+from resolvers import safra_relatorio as relatorio
 from resolvers import safra_simulacao as simulacao
 from resolvers.safra_decisao import sugerir_natureza
 
@@ -280,3 +281,22 @@ def listar_retiradas():
 @router.post("/retiradas/{retirada_id}/decisao")
 def decidir_retirada(retirada_id: int, corpo: DecisaoRetiradaInput):
     return _executar(simulacao.decidir_retirada, retirada_id, corpo.decisao)
+
+
+# ---------------------------------------------------------------------------- S6: relatório do mês (o único com LLM)
+
+@router.get("/relatorio")
+def obter_relatorio():
+    """O relatório deste mês, se já foi feito (sem modelo, tokens nem custo). Ler não gasta nada."""
+    return relatorio.obter_relatorio()
+
+
+@router.post("/relatorio", status_code=201)
+async def gerar_relatorio():
+    """Só por clique (RNF01). Um por mês; checa orçamento antes; falha do modelo vira 422."""
+    try:
+        return await relatorio.gerar_relatorio()
+    except simulacao.ConflitoDeEstado as exc:
+        raise HTTPException(status_code=409, detail=str(exc))
+    except (ValueError, RuntimeError) as exc:
+        raise HTTPException(status_code=422, detail=str(exc))

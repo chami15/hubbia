@@ -1,6 +1,6 @@
 # Safra: gerente do dinheiro (desenho para aprovação)
 
-> **Status:** **S1 feita** (cadastro). Desenho de 2026-11-27, aprovado pelo chefe ("depois já comece fazendo"), com as correções dele do mesmo dia
+> **Status:** **S1 e S2 feitas** (cadastro e calculadora). Desenho de 2026-11-27, aprovado pelo chefe ("depois já comece fazendo"), com as correções dele do mesmo dia
 > (sem parcela mínima: o melhor parcelamento é pelo tempo de proveito e pelo peso na fatura; investir no mínimo 20%;
 > plano com reserva de emergência primeiro; pedidos de retirada da reserva). Substitui `docs/investimentos-proposta.md`.
 > Branch `feat/safra`, a partir da `feat/andares` (o 2º andar já existe e está vazio esperando o Safra).
@@ -55,9 +55,9 @@ cada parcela no mês dela. A taxa é a da **caixinha que o chefe escolher** (pad
 **imposto de renda regressivo** de cada prazo (22,5% até 180 dias, 20% até 360, 17,5% até 720, 15% depois).
 
 Exemplo (CDI ilustrativo de 14% ao ano): geladeira por R$ 3.000 em 12x de R$ 250 sem juros, ou R$ 2.850 à vista (5% de
-desconto). Para pagar as 12 parcelas basta deixar hoje R$ 2.836 na caixinha de 100% ou **R$ 2.804 na de 120%**. As duas
-saem mais baratas que os R$ 2.850 à vista: **parcelado ganha** (cerca de R$ 46 a mais no bolso com a caixinha de 120%).
-O empate fica perto de 6,5% de desconto. Parcelado **com juros** entra na mesma conta e quase sempre perde.
+desconto). Para pagar as 12 parcelas basta deixar hoje R$ 2.837,81 na caixinha de 100% ou **R$ 2.806,44 na de 120%**.
+As duas saem mais baratas que os R$ 2.850 à vista: **parcelado ganha** (R$ 43,56 a mais no bolso com a caixinha de
+120%). O empate fica em 6,5% de desconto (5,4% na de 100%). Esses números são teste (`test_safra_calculo.py`). Parcelado **com juros** entra na mesma conta e quase sempre perde.
 
 ### R2. Cabe no limite e no teto
 
@@ -245,6 +245,22 @@ Ordem: backend primeiro (S1 a S4), tela depois (S5), LLM por último (S6).
 - Seed: agente **Safra** (`especialidade: "safra"`, verde-broto `#84cc16`, provisório até a S5).
 - `tests/test_safra.py`: 37 testes (Postgres real); mutações conferidas (parcela do mês, último mês, `null` no PATCH,
   vencimento em liquidez diária).
+
+### S2 como ficou (implementada, 2026-11-27)
+
+- `resolvers/safra_calculo.py`: motor puro em `Decimal`. CDB rende o percentual do CDI por dia útil (dias corridos ×
+  252/365); IOF regressivo nos 29 primeiros dias e IR regressivo sobre o que sobra do IOF; valor presente das parcelas
+  com o imposto do prazo de cada uma (R1); rendimento líquido em 1 mês, 6 meses e 1 ano (R5).
+- `agents/safra/banco_central.py`: CDI da SGS (série 12, % ao dia, anualizado em 252 dias úteis), tempo-limite de 5 s,
+  sem nova tentativa. Formato conferido contra a resposta real da API (vira teste). A rede da nuvem bloqueia a API: nos
+  testes ela é sempre simulada.
+- `021_safra_cdi.sql`: data da última **tentativa**, para "uma busca por dia" valer também quando o Banco Central falha.
+- `resolvers/safra_carteira.py`: CDI em uso (Banco Central recente → digitado → Banco Central antigo com aviso da data →
+  nenhum, e aí a conta não sai), carteira com o rendimento de cada caixinha e quanto renderia a mais na melhor, e a
+  calculadora à vista x parcelado com o veredito em uma frase (modelo de frase, sem LLM).
+- Rotas: `GET /safra/cdi`, `GET /safra/carteira`, `POST /safra/calcular/avista-ou-parcelado`.
+- `tests/test_safra_calculo.py`: 44 testes, conferidos contra uma conta independente em float; mutações pegas (IR sobre
+  o bruto, primeira parcela no dia da compra, busca contando só sucesso, ignorar o CDI digitado).
 
 ## Fora desta versão (backlog, com o porquê)
 

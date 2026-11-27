@@ -8,6 +8,7 @@ from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
 from resolvers import safra as resolver
+from resolvers import safra_carteira as carteira
 
 router = APIRouter(prefix="/safra", tags=["safra"])
 
@@ -81,6 +82,13 @@ class ObjetivoPatch(BaseModel):
     prazo: date | None = None  # `"prazo": null` tira o prazo
     ordem: int | None = None
     concluido: bool | None = None
+
+
+class ComparacaoInput(BaseModel):
+    valor_avista: Decimal = Field(..., le=_VALOR_MAX)
+    parcelas: int
+    valor_parcela: Decimal = Field(..., le=_VALOR_MAX)
+    caixinha_id: int | None = None
 
 
 class ConfigPatch(BaseModel):
@@ -177,3 +185,20 @@ def obter_config():
 @router.patch("/config")
 def atualizar_config(corpo: ConfigPatch):
     return _executar(resolver.atualizar_config, **_mudancas(corpo))
+
+
+# ---------------------------------------------------------------------------- S2: CDI, carteira e calculadora
+
+@router.get("/cdi")
+def cdi():
+    return carteira.cdi_atual()
+
+
+@router.get("/carteira")
+def obter_carteira():
+    return carteira.carteira()
+
+
+@router.post("/calcular/avista-ou-parcelado")
+def avista_ou_parcelado(corpo: ComparacaoInput):
+    return _executar(carteira.comparar, **corpo.model_dump())

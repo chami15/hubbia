@@ -105,6 +105,7 @@ INSERT INTO safra_config (id) VALUES (1) ON CONFLICT (id) DO NOTHING;
 
 --QUERY: obter_config
 SELECT investimento_min_pct, reserva_meses, peso_max_parcela_pct, renda_manual, cdi_manual_aa, cdi_bc_aa, cdi_bc_em,
+       cdi_bc_tentativa_em,
        atualizada_em
 FROM safra_config WHERE id = 1;
 
@@ -114,3 +115,9 @@ SET investimento_min_pct = %s, reserva_meses = %s, peso_max_parcela_pct = %s, re
     atualizada_em = now()
 WHERE id = 1
 RETURNING id;
+
+--QUERY: marcar_tentativa_cdi
+UPDATE safra_config SET cdi_bc_tentativa_em = %s WHERE id = 1 RETURNING id;
+
+--QUERY: salvar_cdi_bc
+UPDATE safra_config SET cdi_bc_aa = %s, cdi_bc_em = %s WHERE id = 1 RETURNING id;

@@ -227,3 +227,88 @@ class TestFluxoComBanco:
         assert client.get("/safra/natureza", params={"descricao": "geladeira nova"}).json() == {"natureza": "duravel"}
         assert len(client.get("/safra/simulacoes").json()) == 1
         assert client.post("/safra/simulacoes/999/decisao", json={"decisao": "pix"}).status_code == 404
+
+
+class TestRegressoes:
+    """Achados da revisão do backend (2026-11-27). Cada um: o que acontecia e por quê."""
+
+    def test_regressao_decidir_credito_sem_compromisso_travava_a_compra(self, bc, monkeypatch):
+        # A decisão e o compromisso eram duas queries soltas: se o INSERT do compromisso falhasse, a simulação ficava
+        # "decidida" sem compromisso, e o WHERE decisao IS NULL impedia decidir de novo (compra sumida da fatura).
+        safra.criar_cartao("Nubank", D("3000"), 3, 10, teto_fatura=D("500"))
+        s = simulacao.simular("Jogo de PS5", D("250"), parcelas_sem_juros=12, meses_proveito=4, hoje=HOJE)
+        import utils.sql_manager as sm
+        original = sm.sql_manager.load_query
+
+        def quebra(nome, **kw):
+            if nome == "safra:inserir_compromisso_da_simulacao":
+                return "INSERT INTO tabela_que_nao_existe VALUES (1)"
+            return original(nome, **kw)
+
+        monkeypatch.setattr(sm.sql_manager, "load_query", quebra)
+        with pytest.raises(Exception):
+            simulacao.decidir_simulacao(s["id"], "credito")
+        monkeypatch.setattr(sm.sql_manager, "load_query", original)
+        assert simulacao.obter_simulacao(s["id"])["decisao"] is None
+        assert simulacao.decidir_simulacao(s["id"], "credito")["decisao"] == "credito"
+
+    def test_regressao_parcelas_zero_viravam_o_padrao_em_silencio(self, bc):
+        # `parcelas or padrão`: 0 virava as parcelas do veredito em vez de erro
+        safra.criar_cartao("Nubank", D("3000"), 3, 10, teto_fatura=D("500"))
+        s = simulacao.simular("Jogo de PS5", D("250"), parcelas_sem_juros=12, meses_proveito=4, hoje=HOJE)
+        with pytest.raises(ValueError, match="Parcelas"):
+            simulacao.decidir_simulacao(s["id"], "credito", 0)
+        with pytest.raises(ValueError, match="Parcelas"):
+            simulacao.decidir_simulacao(s["id"], "credito", 13)
+
+    def test_regressao_reserva_com_vencimento_entrava_como_disponivel(self):
+        # Um CDB da reserva que só libera no vencimento era o primeiro de onde "retirar" (rendia menos),
+        # mas aquele dinheiro não está disponível hoje.
+        caixinhas = [{**caixa("CDB 2027", "90", "5000", "reserva"), "liquidez": "vencimento", "vencimento": date(2027, 8, 1)},
+                     {**caixa("Reserva", "100", "8000", "reserva"), "liquidez": "diaria", "vencimento": None}]
+        r = analisar_retirada(valor=D("3000"), motivo="saude", aporte_recente=False, caixinhas=caixinhas,
+                              aporte_mensal=D("400"), cdi_aa=D("14"))
+        assert r["de_onde"] == [{"caixinha": "Reserva", "valor": D("3000.00")}]
+
+    def test_regressao_perda_do_investimento_calculada_so_na_primeira_caixinha(self):
+        # Somava o saldo de todas as caixinhas de investimento para dizer "dá", mas calculava a perda só sobre a
+        # primeira (min(saldo, valor)): R$ 500 de uma e R$ 5.000 de outra, tirando 2.000, a perda saía sobre 500.
+        caixinhas = [caixa("A", "100", "500", "investimento"), caixa("B", "120", "5000", "investimento")]
+        r = analisar_retirada(valor=D("2000"), motivo="compra", aporte_recente=False, caixinhas=caixinhas,
+                              aporte_mensal=D("400"), cdi_aa=D("14"))
+        texto = next(o["texto"] for o in r["opcoes"] if o["opcao"] == "investimento")
+        from resolvers.safra_calculo import projetar_caixinha, reais
+        esperado = projetar_caixinha(D("500"), D("14"), D("100"))["ano"]["liquido"] + projetar_caixinha(D("1500"), D("14"), D("120"))["ano"]["liquido"]
+        assert reais(esperado) in texto
+
+    def test_regressao_sem_cdi_sumia_a_opcao_de_tirar_do_investimento(self):
+        caixinhas = [caixa("B", "120", "5000", "investimento")]
+        r = analisar_retirada(valor=D("2000"), motivo="compra", aporte_recente=False, caixinhas=caixinhas,
+                              aporte_mensal=D("400"), cdi_aa=None)
+        assert any(o["opcao"] == "investimento" for o in r["opcoes"])
+
+    def test_regressao_ultima_parcela_ficava_fora_da_projecao(self):
+        # Projetava os meses 0..11, mas a parcela 12 de uma compra em 12x cai no mês 12: um fixo que começa no
+        # mês 12 e estoura o teto não era visto.
+        fixo_futuro = {"descricao": "Academia", "tipo": "fixo", "valor_parcela": D("480"), "primeiro_mes": date(2027, 11, 1),
+                       "parcelas_total": None, "ativo": True}
+        r = forma(natureza="duravel", valor_total=D("600"), valor_avista=D("600"), compromissos=[fixo_futuro])
+        assert next(a for a in r["alternativas"] if a["parcelas"] == 12)["cabe"] is False
+
+    def test_regressao_compra_nova_reconhecida_pelo_nome(self):
+        # A compra nova era achada na fatura pela descrição: um compromisso antigo com o mesmo nome ("Fone") que
+        # estourava o teto reprovava a compra nova sem culpa dela.
+        antigo = {"descricao": "Fone", "tipo": "parcelada", "valor_parcela": D("600"), "primeiro_mes": date(2027, 6, 1),
+                  "parcelas_total": 1, "ativo": True}
+        r = forma(descricao="Fone", natureza="duravel", valor_total=D("120"), valor_avista=D("120"), parcelas_sem_juros=3,
+                  compromissos=[antigo])
+        assert r["veredito"]["forma"] == "credito"
+
+    def test_regressao_frase_de_folga_no_teto_sem_teto(self):
+        r = forma(teto=None, meses_proveito=4)
+        assert not any("folga no teto" in m for m in r["motivos"])
+
+    def test_regressao_aviso_de_iof_quando_nada_sai_da_reserva(self):
+        r = analisar_retirada(valor=D("500"), motivo="compra", aporte_recente=True, caixinhas=TestRetirada.caixinhas,
+                              aporte_mensal=D("400"), cdi_aa=D("14"))
+        assert not any("IOF" in m for m in r["motivos"])

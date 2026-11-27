@@ -10,6 +10,7 @@ from decimal import Decimal
 
 from resolvers import safra, safra_carteira, safra_cifra, safra_decisao, safra_regras
 from utils.query_executor import executar_query
+from utils.transacao import em_transacao
 
 _HISTORICO = 30
 
@@ -107,20 +108,23 @@ def decidir_simulacao(simulacao_id: int, decisao: str, parcelas: int | None = No
     if decisao == "credito":
         if s["cartao_id"] is None:
             raise ValueError("Simulação sem cartão: cadastre o cartão e simule de novo para lançar no crédito.")
-        parcelas = parcelas or (s["resultado"]["veredito"].get("parcelas") or 1)
+        if parcelas is None:  # `is None`, não `or`: 0 é erro, não "use o padrão"
+            parcelas = s["resultado"]["veredito"].get("parcelas") or 1
         if not isinstance(parcelas, int) or not 1 <= parcelas <= s["parcelas_sem_juros"]:
             raise ValueError(f"Parcelas precisa ser de 1 a {s['parcelas_sem_juros']} (as sem juros da loja).")
     else:
         parcelas = None
-    if not executar_query("safra:decidir_simulacao", returning=True, params=(decisao, parcelas, simulacao_id)):
-        raise ConflitoDeEstado("Essa compra já foi decidida.")
-    if decisao == "credito":
-        valor_parcela = (s["valor_total"] / parcelas).quantize(Decimal("0.01"), rounding="ROUND_UP")
-        # "comprei" é agora: a primeira parcela cai na fatura do mês que vem a partir da DECISÃO (decidir semanas depois
-        # da simulação é comprar semanas depois)
-        primeiro = safra_regras.soma_mes(safra._hoje(), 1)
-        executar_query("safra:inserir_compromisso_da_simulacao", returning=True,
-                       params=(s["cartao_id"], s["descricao"], valor_parcela, primeiro, parcelas, simulacao_id))
+    # decisão e compromisso juntos (tudo ou nada): se o compromisso falhasse depois da decisão gravada, a compra
+    # ficava "decidida" fora da fatura e sem como decidir de novo (regressão em test_safra_decisao.py)
+    with em_transacao() as q:
+        if not q("safra:decidir_simulacao", (decisao, parcelas, simulacao_id)):
+            raise ConflitoDeEstado("Essa compra já foi decidida.")
+        if decisao == "credito":
+            valor_parcela = (s["valor_total"] / parcelas).quantize(Decimal("0.01"), rounding="ROUND_UP")
+            # "comprei" é agora: a primeira parcela cai na fatura do mês que vem a partir da DECISÃO (decidir semanas
+            # depois da simulação é comprar semanas depois)
+            primeiro = safra_regras.soma_mes(safra._hoje(), 1)
+            q("safra:inserir_compromisso_da_simulacao", (s["cartao_id"], s["descricao"], valor_parcela, primeiro, parcelas, simulacao_id))
     return obter_simulacao(simulacao_id)
 
 
@@ -134,9 +138,10 @@ def pedir_retirada(valor, para_que: str, motivo: str, aporte_recente: bool = Fal
     medias = safra_cifra.medias(hoje)
     renda = cfg["renda_manual"] if cfg["renda_manual"] is not None else medias.renda
     aporte = (renda * cfg["investimento_min_pct"] / 100).quantize(Decimal("0.01")) if renda else None
-    cdi = safra_carteira.cdi_atual(hoje)
+    # emergência não usa o CDI: não vai à rede à toa
+    cdi_aa = None if motivo in safra_decisao.EMERGENCIAS else safra_carteira.cdi_atual(hoje)["cdi_aa"]
     resultado = safra_decisao.analisar_retirada(valor=valor, motivo=motivo, aporte_recente=aporte_recente,
-                                                caixinhas=safra.listar_caixinhas(), aporte_mensal=aporte, cdi_aa=cdi["cdi_aa"])
+                                                caixinhas=safra.listar_caixinhas(), aporte_mensal=aporte, cdi_aa=cdi_aa)
     novo = executar_query("safra:inserir_retirada", returning=True, params=(valor, para_que, motivo, aporte_recente, _json(resultado)))
     return safra._um("buscar_retirada", novo[0]["id"], "Pedido de retirada")
 

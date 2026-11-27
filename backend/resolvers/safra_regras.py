@@ -60,7 +60,7 @@ def projetar_faturas(compromissos: list[dict], inicio: date, limite: Decimal, te
             if mes in parcelas:
                 fatura += c["valor_parcela"]
                 itens.append({"descricao": c["descricao"], "valor": c["valor_parcela"],
-                              "parcela": f"{parcelas.index(mes) + 1}/{len(parcelas)}"})
+                              "parcela": f"{parcelas.index(mes) + 1}/{len(parcelas)}", "novo": bool(c.get("novo"))})
         saida.append({
             "mes": mes, "fatura": _c(fatura), "itens": itens,
             "acima_do_teto": teto is not None and fatura > teto,
@@ -94,7 +94,11 @@ def teto_ideal(renda_manual: Decimal | None, renda_cifra: Decimal | None, gastos
              f"({reais(investir)}) = {reais(valor)}")
     if gastos_fora_do_cartao is None:
         conta += " (sem extrato na Cifra: os gastos fora do cartão não foram descontados)"
-    return TetoIdeal(max(valor, Decimal("0.00")), renda, fonte, gastos_fora_do_cartao, investir, conta)
+    if valor <= 0:
+        # teto zero não é teto: viraria "toda parcela pesa mais que 15% de R$ 0,00", sem dizer por quê
+        return TetoIdeal(None, renda, fonte, gastos_fora_do_cartao, investir,
+                         conta + ": a renda não cobre os gastos fora do cartão e o investimento mínimo.")
+    return TetoIdeal(valor, renda, fonte, gastos_fora_do_cartao, investir, conta)
 
 
 def plano(renda: Decimal | None, investimento_min_pct: Decimal, reserva_meses: int, saldo_reserva: Decimal,

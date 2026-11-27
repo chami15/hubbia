@@ -81,11 +81,11 @@ def _caixinha_da_conta(caixinha_id: int | None) -> dict:
 def frase_da_comparacao(r: calculo.Comparacao, caixinha: str) -> str:
     """O veredito em uma frase, com os números (modelo de frase, sem LLM)."""
     if r.vencedor == "empate":
-        return f"Dá na mesma: pagar à vista ou deixar {reais(r.valor_presente)} rendendo na {caixinha} para as parcelas."
+        return f"Dá na mesma: pagar à vista ou deixar {reais(r.valor_presente)} rendendo na caixinha {caixinha} para as parcelas."
     if r.vencedor == "parcelado":
-        return (f"Parcelado ganha: basta deixar {reais(r.valor_presente)} na {caixinha} para pagar as parcelas, "
+        return (f"Parcelado ganha: basta deixar {reais(r.valor_presente)} na caixinha {caixinha} para pagar as parcelas, "
                 f"{reais(r.vantagem)} a menos que os {reais(r.avista)} à vista.")
-    return (f"À vista ganha: {reais(r.vantagem)} a menos do que deixar {reais(r.valor_presente)} na {caixinha} para as parcelas. "
+    return (f"À vista ganha: {reais(r.vantagem)} a menos do que deixar {reais(r.valor_presente)} na caixinha {caixinha} para as parcelas. "
             f"O desconto empata a partir de {pct(r.desconto_empate_pct)}.")
 
 

@@ -119,8 +119,8 @@ class TestTetoIdeal:
         t = regras.teto_ideal(D("2000"), None, None, D("20"))
         assert t.valor == D("1600.00") and "não foram descontados" in t.conta
 
-    def test_nunca_negativo(self):
-        assert regras.teto_ideal(D("2000"), None, D("3000"), D("20")).valor == D("0.00")
+    def test_teto_de_sobra_pequena_continua_valendo(self):
+        assert regras.teto_ideal(D("2000"), None, D("1550"), D("20")).valor == D("50.00")
 
 
 class TestPlano:
@@ -191,3 +191,23 @@ class TestPlanejamentoCompleto:
 
     def test_cartao_inexistente(self, client):
         assert client.get("/safra/planejamento?cartao_id=999").status_code == 404
+
+
+class TestRegressoes:
+    def test_regressao_mes_so_com_caixinha_diluia_a_media(self):
+        # O mês entrava na conta antes de ignorar as linhas de caixinha: um mês só com "Aplicação RDB" dividia a
+        # renda por 2 em vez de 1.
+        lancar(date(2026, 10, 5), "3000", "entrada", "Salário")
+        lancar(date(2026, 9, 5), "500", "saida", "Aplicação RDB")
+        assert cifra.medias(HOJE).renda == D("3000.00")
+
+    def test_regressao_nome_com_cdb_no_meio_virava_caixinha(self):
+        # Substring: "Lacdbar Ltda" ou "Pix - Fulano Rdbson" viravam aplicação e sumiam da média
+        assert cifra.classificar("Pix - Lacdbar Ltda", "saida") == "normal"
+        assert cifra.classificar("Aplicação CDB", "saida") == "caixinha"
+
+    def test_regressao_teto_ideal_zero_virava_teto(self):
+        # Renda que não cobre gastos e investimento mínimo dava teto "ideal" de R$ 0,00, e toda parcela "pesava mais
+        # que 15% do teto (R$ 0,00)", sem dizer por quê.
+        t = regras.teto_ideal(D("2000"), None, D("3000"), D("20"))
+        assert t.valor is None and "não cobre" in t.conta

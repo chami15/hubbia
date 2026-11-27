@@ -32,10 +32,11 @@ def normalizar(texto: str) -> str:
 
 def classificar(descricao: str, tipo: str) -> str:
     """'fatura' (pagamento da fatura), 'caixinha' (aplicar/resgatar: dinheiro que só trocou de lugar) ou 'normal'."""
-    d = normalizar(descricao)
-    if tipo == "saida" and any(p in d for p in _FATURA):
+    # palavra inteira (" cdb "), não pedaço: "Lacdbar Ltda" não é aplicação
+    d = f" {normalizar(descricao)} "
+    if tipo == "saida" and any(f" {p} " in d for p in _FATURA):
         return "fatura"
-    if any(p in d for p in _CAIXINHA):
+    if any(f" {p} " in d for p in _CAIXINHA):
         return "caixinha"
     return "normal"
 
@@ -60,11 +61,11 @@ def medias(hoje: date) -> Medias:
     inicio = _soma_mes(fim, -MESES_DE_HISTORICO)
     por_mes: dict[date, dict[str, Decimal]] = {}
     for t in executar_query("safra_cifra:lancamentos_do_periodo", params=(inicio, fim)):
-        mes = t["data"].replace(day=1)
-        soma = por_mes.setdefault(mes, {"renda": Decimal(0), "gastos": Decimal(0), "fatura": Decimal(0)})
         tipo = classificar(t["descricao"], t["tipo"])
         if tipo == "caixinha":
-            continue
+            continue  # antes de contar o mês: um mês só de aplicações não pode entrar no divisor da média
+        mes = t["data"].replace(day=1)
+        soma = por_mes.setdefault(mes, {"renda": Decimal(0), "gastos": Decimal(0), "fatura": Decimal(0)})
         if tipo == "fatura":
             soma["fatura"] += t["valor"]
         elif t["tipo"] == "entrada":

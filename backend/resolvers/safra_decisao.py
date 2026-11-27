@@ -42,7 +42,8 @@ def sugerir_natureza(descricao: str) -> str | None:
     """A natureza mais provável pela descrição, ou None. Ordem importa: "jogo de PS5" é lazer (o jogo), não o console."""
     d = f" {normalizar(descricao)} "
     for natureza in ("consumo", "evento", "lazer", "duravel", "dura_pouco"):
-        if any(f" {p} " in d for p in _PALAVRAS[natureza]):
+        # plural simples também ("jogos", "roupas"): sem ele o chefe cai no "diga que tipo de compra é" à toa
+        if any(f" {p} " in d or f" {p}s " in d for p in _PALAVRAS[natureza]):
             return natureza
     return None
 
@@ -84,7 +85,8 @@ def melhor_forma(
     primeiro_mes = soma_mes(hoje, 1)  # aproximação: a compra de hoje cai na fatura do mês que vem
     max_proveito = max_parcelas_pelo_proveito(natureza, meses_proveito, data_evento, primeiro_mes)
     peso_max = _c(teto * peso_max_pct / _CEM) if teto is not None else None
-    horizonte = max(12, parcelas_sem_juros)
+    # +1: a parcela n cai no mês n (a primeira é o mês que vem); sem ele a última parcela ficava fora da conta
+    horizonte = max(12, parcelas_sem_juros + 1)
     motivos: list[str] = []
     alternativas = []
     for n in range(1, parcelas_sem_juros + 1):
@@ -99,13 +101,14 @@ def melhor_forma(
                                  "por_que": f"parcela pesa mais que {pct(peso_max_pct)} do teto ({reais(peso_max)})"})
             continue
         if limite is not None:
+            # `novo`: a compra é reconhecida na fatura por esta marca, não pelo nome (um "Fone" antigo não é este)
             nova = {"descricao": descricao, "tipo": "parcelada", "valor_parcela": parcela, "primeiro_mes": primeiro_mes,
-                    "parcelas_total": n, "ativo": True}
+                    "parcelas_total": n, "ativo": True, "novo": True}
             faturas = projetar_faturas([*compromissos, nova], hoje, limite, teto, meses=horizonte)
             if any(f["limite_livre"] < 0 for f in faturas):
                 alternativas.append({"parcelas": n, "valor_parcela": parcela, "cabe": False, "por_que": "não cabe no limite"})
                 continue
-            estouro = [f for f in faturas if f["acima_do_teto"] and any(i["descricao"] == descricao and i["parcela"] for i in f["itens"])]
+            estouro = [f for f in faturas if f["acima_do_teto"] and any(i.get("novo") for i in f["itens"])]
             if estouro:
                 alternativas.append({"parcelas": n, "valor_parcela": parcela, "cabe": False,
                                      "por_que": f"a fatura de {estouro[0]['mes']:%m/%Y} passa do teto ({reais(estouro[0]['fatura'])})"})
@@ -130,15 +133,15 @@ def melhor_forma(
         motivos.append("Sem cartão cadastrado: não deu para conferir o limite e as próximas faturas.")
 
     if escolhida is None:
-        # nenhum parcelamento cabe nos dois limites: não força (decisão do chefe)
-        cabe_1x = any(a["parcelas"] == 1 for a in alternativas if a["cabe"])
-        if natureza == "consumo" or cabe_1x:
+        # nenhum parcelamento cabe nos dois limites: não força (decisão do chefe). Consumo vai no pix (é coisa do dia,
+        # paga com o que tem); o resto, pesado demais para o tempo que serve, é "juntar antes"
+        if natureza == "consumo":
             forma = {"forma": "pix", "parcelas": 1, "valor_parcela": valor_avista}
             motivos.insert(0, "No crédito não cabe bem na fatura agora: melhor no pix ou débito.")
         else:
-            meses_proveito_txt = "o tempo que vai durar" if natureza != "evento" else "a data do evento"
+            prazo_txt = "o tempo que a compra serve" if natureza != "evento" else "a data do evento"
             forma = {"forma": "juntar", "parcelas": None, "valor_parcela": None}
-            motivos.insert(0, f"Pesa demais para {meses_proveito_txt}: vale juntar antes e comprar depois.")
+            motivos.insert(0, f"Pesa demais na fatura para {prazo_txt}: vale juntar antes e comprar depois.")
         return {"veredito": forma, "motivos": motivos, "alternativas": alternativas, "comparacao": comparacao,
                 "max_parcelas_proveito": max_proveito, "peso_max": peso_max, "primeiro_mes": primeiro_mes}
 
@@ -149,7 +152,8 @@ def melhor_forma(
     else:
         forma = {"forma": "credito", "parcelas": escolhida["parcelas"], "valor_parcela": escolhida["valor_parcela"]}
         if escolhida["parcelas"] == 1:
-            motivos.insert(0, "Crédito à vista (1x): o dinheiro rende até a fatura, e ela tem folga no teto.")
+            folga = ", e ela tem folga no teto" if teto is not None else ""
+            motivos.insert(0, f"Crédito à vista (1x): o dinheiro rende até a fatura{folga}.")
         elif natureza in _PREFERE_MAIS_PARCELAS:
             limite_txt = "até o evento" if natureza == "evento" else "sem juros"
             motivos.insert(0, f"Crédito em {escolhida['parcelas']}x de {reais(escolhida['valor_parcela'])}: o máximo {limite_txt} "
@@ -159,7 +163,7 @@ def melhor_forma(
                               "que não pesa na fatura, e termina antes de a compra deixar de servir.")
         if comparacao and comparacao["vencedor"] == "parcelado":
             motivos.append(f"O desconto à vista não compensa: parcelado deixa {reais(comparacao['vantagem'])} a mais "
-                           f"rendendo na {caixinha_nome}.")
+                           f"rendendo na caixinha {caixinha_nome}.")
     return {"veredito": forma, "motivos": motivos, "alternativas": alternativas, "comparacao": comparacao,
             "max_parcelas_proveito": max_proveito, "peso_max": peso_max, "primeiro_mes": primeiro_mes}
 
@@ -179,13 +183,18 @@ def analisar_retirada(
     se perde). O Safra só responde: quem mexe no dinheiro é o chefe."""
     if motivo not in MOTIVOS:
         raise ValueError(f"Motivo precisa ser um destes: {', '.join(MOTIVOS)}.")
-    reservas = sorted((c for c in caixinhas if c["papel"] == "reserva"), key=lambda c: c["percentual_cdi"])
-    investimentos = sorted((c for c in caixinhas if c["papel"] == "investimento"), key=lambda c: c["percentual_cdi"])
+    # só o que se tira hoje: CDB que libera no vencimento não é dinheiro disponível (fica de fora, com aviso)
+    disponivel = [c for c in caixinhas if c.get("liquidez", "diaria") == "diaria"]
+    presas = [c for c in caixinhas if c.get("liquidez", "diaria") != "diaria" and c["saldo"] > 0]
+    reservas = sorted((c for c in disponivel if c["papel"] == "reserva"), key=lambda c: c["percentual_cdi"])
+    investimentos = sorted((c for c in disponivel if c["papel"] == "investimento"), key=lambda c: c["percentual_cdi"])
     saldo_reserva = sum((c["saldo"] for c in reservas), Decimal(0))
     motivos: list[str] = []
-    if aporte_recente:
-        motivos.append("Teve aporte nos últimos 30 dias: o rendimento desse dinheiro paga IOF se sair antes de completar "
-                       "30 dias. Se der para esperar até lá, espere; numa emergência, tire assim mesmo.")
+    for c in presas:
+        venc = f" (vence em {c['vencimento']:%d/%m/%Y})" if c.get("vencimento") else ""
+        motivos.append(f"A caixinha {c['nome']} só libera no vencimento{venc}: não entra na conta do que dá para tirar hoje.")
+    aviso_iof = ("Teve aporte nos últimos 30 dias: o rendimento desse dinheiro paga IOF se sair antes de completar "
+                 "30 dias. Se der para esperar até lá, espere; numa emergência, tire assim mesmo.")
 
     if motivo in EMERGENCIAS:
         if saldo_reserva == 0:
@@ -201,6 +210,8 @@ def analisar_retirada(
         depois = saldo_reserva - (valor - falta)
         meses = math.ceil((valor - falta) / aporte_mensal) if aporte_mensal else None
         motivos.insert(0, f"É emergência: é para isso que a reserva existe. Pode retirar {reais(valor - falta)}.")
+        if aporte_recente:
+            motivos.append(aviso_iof)
         if meses:
             motivos.append(f"Para repor no ritmo atual ({reais(aporte_mensal)}/mês): uns {meses} meses. Até lá, os aportes voltam para a reserva.")
         if falta > 0:
@@ -211,11 +222,20 @@ def analisar_retirada(
     motivos.insert(0, "Não é emergência: a reserva fica onde está.")
     saldo_invest = sum((c["saldo"] for c in investimentos), Decimal(0))
     opcoes = []
-    if saldo_invest >= valor and cdi_aa is not None:
-        perda = sum((calculo.projetar_caixinha(_c(min(c["saldo"], valor)), cdi_aa, c["percentual_cdi"])["ano"]["liquido"]
-                     for c in investimentos[:1]), Decimal(0))
-        opcoes.append({"opcao": "investimento",
-                       "texto": f"Tirar das caixinhas de investimento: dá, e deixa de render uns {reais(perda)} em um ano."})
+    if saldo_invest >= valor:
+        # reparte o valor pelas caixinhas, a que rende menos primeiro, e soma o que cada parte deixa de render
+        texto = "Tirar das caixinhas de investimento: dá"
+        if cdi_aa is not None:
+            perda, falta = Decimal(0), valor
+            for c in investimentos:
+                parte = min(c["saldo"], falta)
+                if parte > 0:
+                    perda += calculo.projetar_caixinha(_c(parte), cdi_aa, c["percentual_cdi"])["ano"]["liquido"]
+                    falta -= parte
+            texto += f", e deixa de render uns {reais(perda)} em um ano."
+        else:
+            texto += " (sem CDI, não deu para dizer quanto deixa de render)."
+        opcoes.append({"opcao": "investimento", "texto": texto})
     opcoes.append({"opcao": "credito", "texto": "Parcelar sem juros no crédito: simule no \"posso comprar?\" com as condições da loja."})
     if aporte_mensal:
         meses = math.ceil(valor / aporte_mensal)

@@ -198,7 +198,7 @@ class TestCarteiraECalculadora:
         assert r["caixinha"]["nome"] == "Turbo"
         assert r["vencedor"] == "parcelado"
         # CDI simulado de 14,9% (fixture `bc`), não os 14% dos vetores acima: por isso o número difere do exemplo do desenho
-        assert r["frase"] == "Parcelado ganha: basta deixar R$ 2.795,23 na Turbo para pagar as parcelas, R$ 54,77 a menos que os R$ 2.850,00 à vista."
+        assert r["frase"] == "Parcelado ganha: basta deixar R$ 2.795,23 na caixinha Turbo para pagar as parcelas, R$ 54,77 a menos que os R$ 2.850,00 à vista."
 
     def test_calculadora_sem_cdi_recusa_com_a_frase_do_aviso(self, bc):
         bc["resposta"] = RuntimeError("fora do ar")

@@ -12,12 +12,14 @@ import { SALAS } from './salas'
 
 const CHAVE = 'hubbia:predio:vagas'
 
-/** Disposição da primeira visita: térreo com os agentes de fábrica; os outros andares vazios. */
+/** Disposição da primeira visita: térreo com os agentes de fábrica; o Safra no 2º andar (decisão do chefe). */
 export function vagasPadrao(): VagasPorAndar {
-  const [cifra, agenda, vita, norte, motriz, pauta] = INICIAIS
+  const [cifra, agenda, vita, norte, motriz, pauta, safra] = INICIAIS
   const v: VagasPorAndar = Object.fromEntries(ANDARES.map((a) => [a.id, vagasVazias(a)]))
   // Cifra e Agenda em cima, Vita e Norte embaixo, Motriz e Pauta na coluna seguinte
   v[0] = [cifra, vita, agenda, norte, motriz, pauta]
+  // o 2º andar foi feito esperando ele: sala na primeira vaga, as outras livres
+  v[1][0] = safra
   return v
 }
 

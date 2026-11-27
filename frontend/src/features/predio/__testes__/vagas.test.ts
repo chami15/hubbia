@@ -4,10 +4,10 @@ import { lerVagas, vagasPadrao } from '../vagas'
 const livre6 = Array(6).fill(null)
 
 describe('vagas por andar', () => {
-  it('primeira visita: térreo com os de fábrica, 2º andar vazio esperando', () => {
+  it('primeira visita: térreo com os de fábrica, Safra no 2º andar', () => {
     const v = lerVagas(null)
     expect(v[0]).toEqual(['cifra', 'vita', 'agenda', 'norte', 'motriz', 'pauta'])
-    expect(v[1]).toEqual(livre6)
+    expect(v[1]).toEqual(['safra', null, null, null, null, null])
   })
 
   it('os dois andares têm a mesma disposição: 6 salas cada', () => {

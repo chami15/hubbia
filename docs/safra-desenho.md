@@ -1,6 +1,6 @@
 # Safra: gerente do dinheiro (desenho para aprovação)
 
-> **Status:** **S1 a S4 feitas** (backend inteiro sem LLM: cadastro, calculadora, faturas, plano, posso comprar, posso tirar). Desenho de 2026-11-27, aprovado pelo chefe ("depois já comece fazendo"), com as correções dele do mesmo dia
+> **Status:** **S1 a S5 feitas** (backend sem LLM, painel e sala no 2º andar). Falta a S6 (relatório do mês, a única parte com LLM). Desenho de 2026-11-27, aprovado pelo chefe ("depois já comece fazendo"), com as correções dele do mesmo dia
 > (sem parcela mínima: o melhor parcelamento é pelo tempo de proveito e pelo peso na fatura; investir no mínimo 20%;
 > plano com reserva de emergência primeiro; pedidos de retirada da reserva). Substitui `docs/investimentos-proposta.md`.
 > Branch `feat/safra`, a partir da `feat/andares` (o 2º andar já existe e está vazio esperando o Safra).
@@ -302,6 +302,35 @@ Ordem: backend primeiro (S1 a S4), tela depois (S5), LLM por último (S6).
 - Aproximação conhecida: a compra de hoje cai na fatura do mês que vem (o dia do fechamento ainda não entra na conta).
 - `tests/test_safra_decisao.py`: 36 testes com os exemplos do chefe; mutações pegas (peso só acima de 1x, sempre o
   máximo de parcelas, parcela depois do evento, limite ignorado, reserva que rende mais primeiro, compra saindo da reserva).
+
+**Revisão do backend (revisor-hub, 2026-11-27):** nenhum bloqueante; os achados importantes viraram testes de regressão
+(`TestRegressoes` em `test_safra_decisao.py` e `test_safra_planejamento.py`) e foram corrigidos: decisão e compromisso
+numa transação só; caixinha que só libera no vencimento fora do "pode retirar"; perda de rendimento repartida por todas
+as caixinhas; a última parcela dentro da projeção; compra nova marcada (não achada pelo nome); teto ideal que daria
+zero vira "a renda não cobre"; média da Cifra sem mês só de aplicações e palavra-chave por palavra inteira.
+
+### S5 como ficou (implementada, 2026-11-27)
+
+- **Prédio:** personagem Safra (verde-broto `#84cc16`, camisa e gravata, barba, óculos), sala no **2º andar** (piso de
+  madeira, estantes de pastas, arquivo de extratos, quadro de metas, bonsai e ficus, poltrona das contas para o
+  descanso), ampliação própria (sala de planejamento com o "cofre" e a mesa das metas) e personalidade (sai pouco da
+  sala). Na primeira visita ele já está no 2º andar; quem já tinha o prédio salvo adiciona pelo painel do prédio.
+- **Painel** (`features/safra/`), em pixel art reaproveitando as peças da Pauta, duas abas:
+  - **Planejamento:** cadastro do cartão; teto definido e o ideal com a conta, botão "usar o ideal"; as 12 faturas em
+    barras contra a linha do teto (vermelho acima do teto); o que já pesa no cartão (lançar, encerrar); o **"posso
+    comprar?"** (tipo pré-selecionado pela descrição, veredito em uma linha, motivos, "abrir a conta" com cada
+    parcelamento e por que caiu, "comprei assim / paguei no pix / desisti") e o histórico.
+  - **Carteira e plano:** CDI e de onde veio (campo para digitar quando o Banco Central não responde), caixinhas com
+    saldo atualizável e quanto rendem por mês e por ano já sem imposto, a reserva em barra de blocos, os objetivos, o
+    **"posso tirar?"** e os ajustes (renda, % para investir, meses de reserva, peso da parcela).
+  - Avisos só no topo do painel (decisão do chefe). Nenhuma chamada de LLM.
+- `types/safra.ts`, `api/safra.ts`, `hooks/useSafra.ts` (mutação recarrega no `onSettled`, teste em
+  `hooks/__testes__/useSafra.test.ts`), lógica pura em `features/safra/logica.ts` (dinheiro em R$ 1.234,56, ler
+  "1.234,56", barras das faturas, título do veredito) com testes.
+- **Conferido no navegador com o backend de verdade** (Postgres e API rodando, sem simulação): abrir o Safra pelo painel
+  do prédio, o jogo de R$ 250 (12x sem juros, 4 meses de proveito) virou "Crédito em 4x de R$ 62,50", "comprei assim"
+  lançou no cartão e apareceu nas faturas, carteira e reserva com os números certos, retirada de emergência respondida.
+  Console limpo. Obs.: a API só aceita a tela na porta 5173 (CORS), a do `npm run dev`.
 
 ## Fora desta versão (backlog, com o porquê)
 

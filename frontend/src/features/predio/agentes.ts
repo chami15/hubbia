@@ -140,6 +140,24 @@ export const AGENTES: AgenteVisual[] = [
     tela: 'tasks',
   },
   {
+    id: 'safra',
+    nome: 'Safra',
+    artigo: 'o',
+    cor: 0x84cc16,
+    especialidade: 'safra',
+    funcao: 'dinheiro, cartão e investimentos',
+    look: 'm',
+    seed: 909,
+    // verde-broto (safra): distinto do verde-escuro da Cifra, que cuida do que já passou; ele cuida do que vem
+    parts: {
+      skin: '#c68a5e', hair: '#1f1a16', hairStyle: 'side_part', eyes: '#2b2236',
+      top: '#84cc16', topAccent: '#2b3142', topStyle: 'shirt_tie', bottom: '#3d4352', bottomStyle: 'pants', shoes: '#3a2a20',
+      accessory: 'glasses', accessoryColor: '#2b2b33', facialHair: 'beard',
+    },
+    icone: 'coin',
+    tela: 'browser',
+  },
+  {
     id: 'lume',
     nome: 'Lume',
     artigo: 'a',
@@ -193,7 +211,7 @@ export const AGENTES: AgenteVisual[] = [
 ]
 
 /** Quem entra no prédio na primeira visita: os agentes que existem no backend. */
-export const INICIAIS: readonly AgenteId[] = ['cifra', 'agenda', 'vita', 'norte', 'motriz', 'pauta']
+export const INICIAIS: readonly AgenteId[] = ['cifra', 'agenda', 'vita', 'norte', 'motriz', 'pauta', 'safra']
 
 export const agentePorId = (id: AgenteId): AgenteVisual | undefined => AGENTES.find((a) => a.id === id)
 

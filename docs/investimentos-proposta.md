@@ -1,6 +1,9 @@
 # Agente de investimentos — proposta (não aprovada)
 
-> **Status:** proposta de 2026-11-11, **sem "pode"**. O **segundo andar** já existe (`docs/segundo-andar.md`, branch
+> **Status: substituída por `docs/safra-desenho.md`** (2026-11-27): o agente virou o Safra, gerente do dinheiro
+> (investimentos e planejamento de gastos), e as perguntas abaixo foram respondidas lá. Fica aqui só como histórico.
+>
+> Proposta de 2026-11-11, **sem "pode"**. O **segundo andar** já existe (`docs/segundo-andar.md`, branch
 > `feat/andares`) e está vazio esperando este agente; voltamos aqui depois. Nada foi codado. Perguntas em aberto no fim.
 
 ## O pedido

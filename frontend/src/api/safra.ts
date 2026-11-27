@@ -1,9 +1,8 @@
-// Chamadas do domínio "safra" — espelha backend/routers/safra.py. Nenhuma rota do Safra chama LLM (o relatório do mês,
-// a única com LLM, ainda não existe). O GET /safra/carteira e o /planejamento podem buscar o CDI no Banco Central:
+// Chamadas do domínio "safra" — espelha backend/routers/safra.py. Só `gerarRelatorio` chama LLM, e só por clique (RNF01). O GET /safra/carteira e o /planejamento podem buscar o CDI no Banco Central:
 // no máximo uma vez por dia, quem garante é o backend.
 import { api } from './client'
 import type {
-  Caixinha, Carteira, Cartao, Compromisso, Config, Natureza, NovaSimulacao, Objetivo, Planejamento, Retirada, Simulacao,
+  Caixinha, Carteira, Cartao, Compromisso, Config, Natureza, NovaSimulacao, Objetivo, Planejamento, RelatorioMes, Retirada, Simulacao,
 } from '../types/safra'
 
 export const obterCarteira = async (): Promise<Carteira> => (await api.get<Carteira>('/safra/carteira')).data
@@ -49,3 +48,6 @@ export const pedirRetirada = async (dados: { valor: string; para_que: string; mo
   (await api.post<Retirada>('/safra/retiradas', dados)).data
 export const decidirRetirada = async ({ id, decisao }: { id: number; decisao: 'retirei' | 'parcelei' | 'esperei' | 'desisti' }): Promise<Retirada> =>
   (await api.post<Retirada>(`/safra/retiradas/${id}/decisao`, { decisao })).data
+
+export const obterRelatorio = async (): Promise<RelatorioMes | null> => (await api.get<RelatorioMes | null>('/safra/relatorio')).data
+export const gerarRelatorio = async (): Promise<RelatorioMes> => (await api.post<RelatorioMes>('/safra/relatorio')).data

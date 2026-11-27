@@ -1,6 +1,6 @@
 # Safra: gerente do dinheiro (desenho para aprovação)
 
-> **Status:** **S1 a S5 feitas** (backend sem LLM, painel e sala no 2º andar). Falta a S6 (relatório do mês, a única parte com LLM). Desenho de 2026-11-27, aprovado pelo chefe ("depois já comece fazendo"), com as correções dele do mesmo dia
+> **Status:** **S1 a S6 feitas** (2026-11-27, branch `feat/safra`, sem PR). A chamada real à OpenAI do relatório não foi testada (sem chave no ambiente). Desenho de 2026-11-27, aprovado pelo chefe ("depois já comece fazendo"), com as correções dele do mesmo dia
 > (sem parcela mínima: o melhor parcelamento é pelo tempo de proveito e pelo peso na fatura; investir no mínimo 20%;
 > plano com reserva de emergência primeiro; pedidos de retirada da reserva). Substitui `docs/investimentos-proposta.md`.
 > Branch `feat/safra`, a partir da `feat/andares` (o 2º andar já existe e está vazio esperando o Safra).
@@ -331,6 +331,24 @@ zero vira "a renda não cobre"; média da Cifra sem mês só de aplicações e p
   do prédio, o jogo de R$ 250 (12x sem juros, 4 meses de proveito) virou "Crédito em 4x de R$ 62,50", "comprei assim"
   lançou no cartão e apareceu nas faturas, carteira e reserva com os números certos, retirada de emergência respondida.
   Console limpo. Obs.: a API só aceita a tela na porta 5173 (CORS), a do `npm run dev`.
+
+### S6 como ficou (implementada, 2026-11-27)
+
+- `023_safra_relatorios.sql` (`mes_referencia` UNIQUE) e `agents/safra/agente.py`: uma chamada estruturada (padrão A),
+  modelo **barato**, `include_raw=True`, uma tentativa só; o modelo é criado dentro do `try` (sem chave, o erro sai ao
+  criar); todo gasto, inclusive o que falhou, vai para `tick_execucoes`.
+- `resolvers/safra_relatorio.py`: antes de gastar, um por mês (409), orçamento do dia (409) e "há o que relatar"
+  (422). O contexto é montado em código, já com os números calculados (caixinhas, reserva, objetivos, cartão e
+  próximas faturas, compras e retiradas do mês, avisos); o modelo só narra. Depois: listas cortadas em código e ticker
+  de ativo (padrão `ABCD3`/`ABCD11`) derruba o relatório sem guardar. A API nunca devolve modelo, tokens nem custo.
+- Rotas: `GET /safra/relatorio` (ler não gasta) e `POST /safra/relatorio` (só por clique).
+- Tela: seção "relatório do mês" na aba Carteira e plano, botão com "pensando…" (RNF07).
+- Achado no navegador: aviso de erro saía no topo do painel, fora da vista de quem tinha rolado até o botão. O aviso
+  agora fica grudado no topo da área que rola (visual; conferido no navegador, sem lógica para extrair em teste).
+- `tests/test_safra_relatorio.py`: 10 testes com o modelo simulado; `call_count == 0` nos três bloqueios; gasto em
+  `tick_execucoes`; custo fora da resposta; mutações pegas (trava do mês, orçamento, ticker, custo na resposta).
+- **Não testado:** a chamada real à OpenAI (não há chave neste ambiente). No navegador, sem chave, o botão mostra o
+  erro claro, nada é guardado e a falha fica registrada.
 
 ## Fora desta versão (backlog, com o porquê)
 

@@ -12,6 +12,7 @@ import { BOM, COR, LINHA, PEQUENO, RUIM } from './estilos'
 import { blocos, lerValor, mesCurto, num, pct, reais } from './logica'
 import { Campo, Escolha, Valor } from './pecas'
 import { PossoTirar } from './PossoTirar'
+import { Relatorio } from './Relatorio'
 import type { Avisar } from './PainelSafra'
 
 export function Carteira({ avisar }: { avisar: Avisar }) {
@@ -31,6 +32,7 @@ export function Carteira({ avisar }: { avisar: Avisar }) {
       {plano && <Reserva plano={plano} />}
       {plano && <Objetivos plano={plano} avisar={avisar} />}
       <PossoTirar avisar={avisar} />
+      <Relatorio avisar={avisar} />
       <Ajustes avisar={avisar} />
     </>
   )

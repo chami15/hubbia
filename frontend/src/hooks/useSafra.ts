@@ -12,6 +12,7 @@ export const useConfigSafra = () => useQuery({ queryKey: [...RAIZ, 'config'], qu
 export const useCompromissos = () => useQuery({ queryKey: [...RAIZ, 'compromissos'], queryFn: apiSafra.listarCompromissos })
 export const useSimulacoes = () => useQuery({ queryKey: [...RAIZ, 'simulacoes'], queryFn: apiSafra.listarSimulacoes })
 export const useRetiradas = () => useQuery({ queryKey: [...RAIZ, 'retiradas'], queryFn: apiSafra.listarRetiradas })
+export const useRelatorio = () => useQuery({ queryKey: [...RAIZ, 'relatorio'], queryFn: apiSafra.obterRelatorio })
 
 /** Opções de toda mutação do Safra (pura, testada em hooks/__testes__/useSafra.test.ts). */
 export function opcoesDaMutacaoSafra<A, R>(cliente: QueryClient, fn: (a: A) => Promise<R>): UseMutationOptions<R, Error, A> {
@@ -35,3 +36,5 @@ export const useSimular = () => useMutacaoSafra(apiSafra.simular)
 export const useDecidirSimulacao = () => useMutacaoSafra(apiSafra.decidirSimulacao)
 export const usePedirRetirada = () => useMutacaoSafra(apiSafra.pedirRetirada)
 export const useDecidirRetirada = () => useMutacaoSafra(apiSafra.decidirRetirada)
+/** O único com LLM: só por clique, e o botão mostra "pensando…" enquanto roda (RNF07). */
+export const useGerarRelatorio = () => useMutacaoSafra(apiSafra.gerarRelatorio)

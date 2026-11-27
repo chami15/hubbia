@@ -1,8 +1,8 @@
 // Painel do Safra (gerente do dinheiro), em pixel art como o da Pauta. Duas abas (desenho aprovado em 2026-11-27):
 //   Carteira e plano: CDI, caixinhas, reserva de emergência, objetivos, "posso tirar?" e os ajustes.
 //   Planejamento: cartão e teto, as 12 faturas, o que já pesa no cartão e o "posso comprar?".
-// Os avisos (só no painel, decisão do chefe) ficam no topo, nas duas abas. Nada aqui chama LLM (RNF01): o CDI do
-// Banco Central é buscado pelo backend no máximo uma vez por dia.
+// Os avisos (só no painel, decisão do chefe) ficam no topo, nas duas abas. Só o botão do relatório do mês chama LLM,
+// e só por clique (RNF01). O CDI do Banco Central é buscado pelo backend no máximo uma vez por dia.
 import { useEffect, useState } from 'react'
 import { usePlanejamento } from '../../hooks/useSafra'
 import { Botao } from '../pauta/pixel'
@@ -37,7 +37,9 @@ export function PainelSafra() {
       {isError && <p style={{ color: 'var(--danger)', fontSize: 13 }}>Não consegui falar com o backend do Safra.</p>}
       {plano && <Avisos lista={plano.avisos} />}
       {aviso && (
-        <div role="status" style={{ fontSize: 13, color: aviso.erro ? 'var(--danger)' : 'var(--good)', display: 'flex', justifyContent: 'space-between', gap: 8 }}>
+        // grudado no topo da área que rola: o botão que deu erro pode estar lá embaixo (achado no navegador: o erro do
+        // relatório saía no topo, fora da vista de quem tinha rolado até o botão)
+        <div role="status" style={{ position: 'sticky', top: -14, zIndex: 2, background: 'var(--deck)', padding: '8px 0', borderBottom: '1px solid var(--deck-line)', fontSize: 13, color: aviso.erro ? 'var(--danger)' : 'var(--good)', display: 'flex', justifyContent: 'space-between', gap: 8 }}>
           <span>{aviso.texto}</span>
           <button type="button" onClick={() => setAviso(null)} aria-label="fechar aviso" style={{ background: 'none', border: 0, color: 'inherit', cursor: 'pointer', fontFamily: FONTE }}>x</button>
         </div>

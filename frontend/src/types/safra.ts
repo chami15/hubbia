@@ -179,3 +179,10 @@ export interface Retirada {
   decisao: 'retirei' | 'parcelei' | 'esperei' | 'desisti' | null
   criada_em: string
 }
+
+/** Relatório do mês (S6, o único com LLM). Nunca traz modelo, tokens nem custo (princípio 4). */
+export interface RelatorioMes {
+  mes_referencia: string
+  relatorio: { resumo: string; o_que_mudou: string[]; decisoes: string[]; atencao: string[] }
+  gerado_em: string
+}

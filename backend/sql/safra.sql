@@ -121,3 +121,55 @@ UPDATE safra_config SET cdi_bc_tentativa_em = %s WHERE id = 1 RETURNING id;
 
 --QUERY: salvar_cdi_bc
 UPDATE safra_config SET cdi_bc_aa = %s, cdi_bc_em = %s WHERE id = 1 RETURNING id;
+
+-- ---------------------------------------------------------------------------- S4: simulações e retiradas
+
+--QUERY: inserir_simulacao
+INSERT INTO safra_simulacoes (descricao, natureza, valor_total, valor_avista, parcelas_sem_juros, meses_proveito,
+                              data_evento, cartao_id, caixinha_id, resultado)
+VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s::jsonb)
+RETURNING id;
+
+--QUERY: buscar_simulacao
+SELECT id, descricao, natureza, valor_total, valor_avista, parcelas_sem_juros, meses_proveito, data_evento, cartao_id,
+       caixinha_id, resultado, decisao, parcelas_escolhidas, decidida_em, criada_em
+FROM safra_simulacoes WHERE id = %s;
+
+--QUERY: listar_simulacoes
+-- histórico do painel, a mais recente primeiro, com teto (contexto limitado)
+SELECT id, descricao, natureza, valor_total, valor_avista, parcelas_sem_juros, resultado, decisao, parcelas_escolhidas,
+       decidida_em, criada_em
+FROM safra_simulacoes
+ORDER BY criada_em DESC, id DESC
+LIMIT %s;
+
+--QUERY: decidir_simulacao
+-- só decide uma vez: a condição no WHERE impede duas decisões (e dois compromissos) para a mesma compra
+UPDATE safra_simulacoes SET decisao = %s, parcelas_escolhidas = %s, decidida_em = now()
+WHERE id = %s AND decisao IS NULL
+RETURNING id;
+
+--QUERY: inserir_compromisso_da_simulacao
+INSERT INTO safra_compromissos (cartao_id, descricao, tipo, valor_parcela, primeiro_mes, parcelas_total, origem, simulacao_id)
+VALUES (%s, %s, 'parcelada', %s, %s, %s, 'simulacao', %s)
+RETURNING id;
+
+--QUERY: inserir_retirada
+INSERT INTO safra_retiradas (valor, para_que, motivo, aporte_recente, resultado)
+VALUES (%s, %s, %s, %s, %s::jsonb)
+RETURNING id;
+
+--QUERY: buscar_retirada
+SELECT id, valor, para_que, motivo, aporte_recente, resultado, decisao, decidida_em, criada_em
+FROM safra_retiradas WHERE id = %s;
+
+--QUERY: listar_retiradas
+SELECT id, valor, para_que, motivo, aporte_recente, resultado, decisao, decidida_em, criada_em
+FROM safra_retiradas
+ORDER BY criada_em DESC, id DESC
+LIMIT %s;
+
+--QUERY: decidir_retirada
+UPDATE safra_retiradas SET decisao = %s, decidida_em = now()
+WHERE id = %s AND decisao IS NULL
+RETURNING id;

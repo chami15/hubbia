@@ -1,6 +1,6 @@
 # Safra: gerente do dinheiro (desenho para aprovação)
 
-> **Status:** **S1 a S3 feitas** (cadastro, calculadora, faturas e plano). Desenho de 2026-11-27, aprovado pelo chefe ("depois já comece fazendo"), com as correções dele do mesmo dia
+> **Status:** **S1 a S4 feitas** (backend inteiro sem LLM: cadastro, calculadora, faturas, plano, posso comprar, posso tirar). Desenho de 2026-11-27, aprovado pelo chefe ("depois já comece fazendo"), com as correções dele do mesmo dia
 > (sem parcela mínima: o melhor parcelamento é pelo tempo de proveito e pelo peso na fatura; investir no mínimo 20%;
 > plano com reserva de emergência primeiro; pedidos de retirada da reserva). Substitui `docs/investimentos-proposta.md`.
 > Branch `feat/safra`, a partir da `feat/andares` (o 2º andar já existe e está vazio esperando o Safra).
@@ -158,7 +158,7 @@ necessário), perda de renda, compra planejada, oportunidade, outro. O Safra res
 | `safra_caixinhas` | Os CDBs | `nome`, `percentual_cdi` (100, 120), `saldo`, `papel` ('reserva' ou 'investimento'), `liquidez` ('diaria' ou 'vencimento'), `vencimento` (opcional), `ativa`, `atualizado_em` |
 | `safra_cartoes` | O cartão (a tela mostra um; o banco aceita mais) | `nome`, `limite`, `dia_fechamento`, `dia_vencimento`, `teto_fatura` (o definido; nulo = ainda não definiu), `ativo` |
 | `safra_compromissos` | O que já pesa nas faturas | `cartao_id`, `descricao`, `tipo` ('fixo' ou 'parcelada'), `valor_parcela`, `primeiro_mes`, `parcelas_total` (nulo no fixo), `origem` ('manual' ou 'simulacao'), `simulacao_id`, `ativo` |
-| `safra_simulacoes` | Cada "posso comprar?" e o que o chefe fez | `descricao`, `natureza`, `valor_avista`, `desconto_avista`, `parcelas_sem_juros`, `valor_parcelado`, `meses_proveito`, `data_evento`, `caixinha_id`, `resultado` (JSONB), `decisao` ('avista', 'parcelado', 'pix', 'desisti' ou nulo) |
+| `safra_simulacoes` | Cada "posso comprar?" e o que o chefe fez | `descricao`, `natureza`, `valor_total`, `valor_avista`, `parcelas_sem_juros`, `meses_proveito`, `data_evento`, `cartao_id`, `caixinha_id`, `resultado` (JSONB), `decisao` ('credito', 'pix', 'desisti' ou nulo), `parcelas_escolhidas` |
 | `safra_objetivos` | O que vem depois da reserva | `nome`, `valor_alvo`, `prazo` (opcional), `ordem`, `concluido` |
 | `safra_retiradas` | Cada pedido de retirada e a decisão | `valor`, `para_que`, `motivo`, `aporte_recente`, `caixinha_id`, `resultado` (JSONB), `decisao` ('retirei', 'parcelei', 'esperei', 'desisti' ou nulo) |
 | `safra_config` | Uma linha só | `investimento_min_pct` (20), `reserva_meses` (6), `peso_max_parcela_pct` (15), `renda_manual`, `cdi_manual_aa`, `cdi_bc_aa` e `cdi_bc_em` (cache do Banco Central) |
@@ -278,6 +278,30 @@ Ordem: backend primeiro (S1 a S4), tela depois (S5), LLM por último (S6).
 - Rota: `GET /safra/planejamento` (faturas, teto definido e ideal, médias da Cifra, renda e de onde veio, plano, avisos).
 - `tests/test_safra_planejamento.py`: 31 testes; mutações pegas (limite só da parcela do mês, caixinha contando como
   renda, mês corrente na média, saldo investido ignorado nos objetivos).
+
+### S4 como ficou (implementada, 2026-11-27)
+
+- `022_safra_simulacoes.sql`: `safra_simulacoes` e `safra_retiradas`, com o resultado do dia em JSONB (o histórico
+  mostra o que o Safra disse, não o que diria hoje) e a decisão do chefe. Compromisso ganha `simulacao_id` (uma compra
+  não vira dois compromissos).
+- `resolvers/safra_decisao.py` (puro):
+  - **natureza** pré-selecionada por dicionário ("jogo de PS5" é lazer; "PS5" é durável);
+  - **melhor parcelamento**: teto pelo proveito (consumo só 1x; evento até o mês dele), piso pelo peso (parcela até
+    15% do teto, **inclusive 1x**: o jogo de R$ 250 à vista pesa 50% de uma fatura de R$ 500), nenhuma fatura acima do
+    teto e limite nunca negativo. Lazer e "dura pouco" ficam com o menor número que passa; durável e evento, com o maior.
+    Nada passa: consumo vai no pix, o resto "vale juntar antes". Cada alternativa descartada diz por quê;
+  - **desconto à vista**: a R1 contra o parcelamento escolhido decide pix ou crédito;
+  - **retirada**: emergência (saúde, conserto, perda de renda) tira da reserva que rende menos primeiro e diz em quantos
+    meses repõe; compra, oportunidade ou outro não sai da reserva (mostra tirar do investimento e quanto deixa de
+    render, crédito sem juros ou juntar). Aporte nos últimos 30 dias: aviso do IOF.
+- `resolvers/safra_simulacao.py`: junta cartão, teto (o definido; sem ele, o ideal), CDI e caixinha; guarda e decide.
+  "Crédito" vira compromisso com a primeira parcela no mês seguinte à **decisão**; "pix" e "desisti" só registram;
+  decidir duas vezes é 409. "Retirei" é registro: o saldo da caixinha não muda sozinho.
+- Rotas: `GET /safra/natureza`, `POST/GET /safra/simulacoes`, `POST /safra/simulacoes/{id}/decisao`,
+  `POST/GET /safra/retiradas`, `POST /safra/retiradas/{id}/decisao`.
+- Aproximação conhecida: a compra de hoje cai na fatura do mês que vem (o dia do fechamento ainda não entra na conta).
+- `tests/test_safra_decisao.py`: 36 testes com os exemplos do chefe; mutações pegas (peso só acima de 1x, sempre o
+  máximo de parcelas, parcela depois do evento, limite ignorado, reserva que rende mais primeiro, compra saindo da reserva).
 
 ## Fora desta versão (backlog, com o porquê)
 

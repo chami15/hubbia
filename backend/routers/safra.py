@@ -10,6 +10,8 @@ from pydantic import BaseModel, Field
 from resolvers import safra as resolver
 from resolvers import safra_carteira as carteira
 from resolvers import safra_planejamento as planejamento
+from resolvers import safra_simulacao as simulacao
+from resolvers.safra_decisao import sugerir_natureza
 
 router = APIRouter(prefix="/safra", tags=["safra"])
 
@@ -92,6 +94,34 @@ class ComparacaoInput(BaseModel):
     caixinha_id: int | None = None
 
 
+class SimulacaoInput(BaseModel):
+    descricao: str = Field(..., max_length=_NOME_MAX)
+    valor_total: Decimal = Field(..., le=_VALOR_MAX)
+    natureza: Literal["consumo", "lazer", "dura_pouco", "duravel", "evento"] | None = None
+    valor_avista: Decimal | None = Field(None, le=_VALOR_MAX)
+    parcelas_sem_juros: int = 1
+    meses_proveito: int | None = None
+    data_evento: date | None = None
+    cartao_id: int | None = None
+    caixinha_id: int | None = None
+
+
+class DecisaoCompraInput(BaseModel):
+    decisao: Literal["credito", "pix", "desisti"]
+    parcelas: int | None = None
+
+
+class RetiradaInput(BaseModel):
+    valor: Decimal = Field(..., le=_VALOR_MAX)
+    para_que: str = Field(..., max_length=200)
+    motivo: Literal["saude", "conserto", "perda_renda", "compra", "oportunidade", "outro"]
+    aporte_recente: bool = False
+
+
+class DecisaoRetiradaInput(BaseModel):
+    decisao: Literal["retirei", "parcelei", "esperei", "desisti"]
+
+
 class ConfigPatch(BaseModel):
     investimento_min_pct: Decimal | None = None
     reserva_meses: int | None = None
@@ -114,6 +144,8 @@ def _executar(funcao, *args, **kwargs):
         return funcao(*args, **kwargs)
     except LookupError as exc:
         raise HTTPException(status_code=404, detail=str(exc))
+    except simulacao.ConflitoDeEstado as exc:
+        raise HTTPException(status_code=409, detail=str(exc))
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc))
 
@@ -210,3 +242,41 @@ def avista_ou_parcelado(corpo: ComparacaoInput):
 @router.get("/planejamento")
 def obter_planejamento(cartao_id: int | None = None):
     return _executar(planejamento.planejamento, cartao_id)
+
+
+# ---------------------------------------------------------------------------- S4: posso comprar? e posso tirar?
+
+@router.get("/natureza")
+def natureza(descricao: str):
+    """Pré-seleção da natureza pela descrição (o chefe confirma no formulário)."""
+    return {"natureza": sugerir_natureza(descricao)}
+
+
+@router.post("/simulacoes", status_code=201)
+def simular(corpo: SimulacaoInput):
+    return _executar(simulacao.simular, **corpo.model_dump())
+
+
+@router.get("/simulacoes")
+def listar_simulacoes():
+    return simulacao.listar_simulacoes()
+
+
+@router.post("/simulacoes/{simulacao_id}/decisao")
+def decidir_simulacao(simulacao_id: int, corpo: DecisaoCompraInput):
+    return _executar(simulacao.decidir_simulacao, simulacao_id, corpo.decisao, corpo.parcelas)
+
+
+@router.post("/retiradas", status_code=201)
+def pedir_retirada(corpo: RetiradaInput):
+    return _executar(simulacao.pedir_retirada, **corpo.model_dump())
+
+
+@router.get("/retiradas")
+def listar_retiradas():
+    return simulacao.listar_retiradas()
+
+
+@router.post("/retiradas/{retirada_id}/decisao")
+def decidir_retirada(retirada_id: int, corpo: DecisaoRetiradaInput):
+    return _executar(simulacao.decidir_retirada, retirada_id, corpo.decisao)

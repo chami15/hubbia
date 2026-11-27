@@ -1,6 +1,8 @@
 # Safra: gerente do dinheiro (desenho para aprovação)
 
-> **Status:** desenho de 2026-11-27, **sem "pode"**. Nada foi codado. Substitui `docs/investimentos-proposta.md`.
+> **Status:** desenho de 2026-11-27, aprovado pelo chefe ("depois já comece fazendo"), com as correções dele do mesmo dia
+> (sem parcela mínima: o melhor parcelamento é pelo tempo de proveito e pelo peso na fatura; investir no mínimo 20%;
+> plano com reserva de emergência primeiro; pedidos de retirada da reserva). Substitui `docs/investimentos-proposta.md`.
 > Branch `feat/safra`, a partir da `feat/andares` (o 2º andar já existe e está vazio esperando o Safra).
 >
 > Decidido pelo chefe (2026-11-13 e 2026-11-27): agente **separado da Cifra**; nome **Safra**; começa **só com CDB**
@@ -14,7 +16,8 @@ A **Cifra olha para trás**: o que entrou, o que saiu e o que sobrou, pelo extra
 vai sair nos próximos meses, se uma compra cabe, se vale pagar à vista ou parcelado, se vai no crédito ou no pix, e
 quanto o dinheiro rende nas caixinhas. Duas partes:
 
-1. **Carteira:** as caixinhas de CDB, quanto rendem de verdade (descontado o imposto) e qual rende mais.
+1. **Carteira e plano:** as caixinhas de CDB, quanto rendem de verdade (descontado o imposto), a **reserva de
+   emergência** (quanto falta, quando fica pronta), os **objetivos** depois dela e os **pedidos de retirada**.
 2. **Planejamento:** cartão (limite, teto, as próximas 12 faturas) e o **"posso comprar?"**: o chefe preenche a compra
    e o Safra devolve o veredito com a conta à mostra.
 
@@ -63,58 +66,108 @@ O empate fica perto de 6,5% de desconto. Parcelado **com juros** entra na mesma 
 - **Fatura:** as próximas 12 faturas = fixos + parcelas em andamento + a compra nova. Veredito por mês: cabe no teto /
   cabe no limite mas passa do teto / não cabe no limite.
 
-### R3. Teto da fatura
+### R3. Teto da fatura e investimento mínimo
 
+- **Investimento mínimo:** **20% da renda**, sempre (regra 50/30/20: 50% necessidades, 30% desejos, 20% investir). O
+  chefe pode subir (25%, 30%), nunca é tirado da conta. É o **piso** que o teto da fatura respeita.
 - **Teto definido:** o chefe escreve e muda quando quiser. É o que vale para os vereditos.
-- **Teto ideal (sugestão):** renda média dos últimos 3 meses − gastos médios fora do cartão − aporte mínimo (padrão 10%
-  da renda, ele muda). O painel mostra a conta ("de onde saiu esse número"), nunca só o resultado. Sem dado da Cifra,
-  usa a renda que ele digitar.
+- **Teto ideal (sugestão):** renda média dos últimos 3 meses − gastos médios fora do cartão − investimento mínimo. O
+  painel mostra a conta ("de onde saiu esse número"), nunca só o resultado. Sem dado da Cifra, usa a renda que ele
+  digitar. Teto definido acima do ideal: aviso no painel ("assim sobram só X% para investir").
 
-### R4. Crédito ou pix, e em quantas vezes
+### R4. Crédito ou pix, e o melhor parcelamento
 
-A natureza da compra manda (pedido do chefe: "pagou, comeu", eletrodoméstico, viagem):
+**Não existe parcela mínima** (correção do chefe). O melhor parcelamento sai de dois limites:
 
-| Natureza | Exemplos | Regra |
-|---|---|---|
-| **Consumo na hora** | Uber, iFood, cinema, mercado do dia | **Nunca parcelado.** Crédito à vista só se a fatura tem folga no teto; senão pix. |
-| **Dura pouco** | roupa, curso curto | Parcelas no máximo até a vida útil (padrão 6 meses). |
-| **Durável** | geladeira, eletrodoméstico, videogame, móvel | Usa o **máximo de parcelas sem juros** que caiba no teto, até a vida útil (geladeira dura mais de 12 meses: 12x sem juros, sim). |
-| **Com data** | viagem, show, evento | **Nenhuma parcela depois do evento**: as parcelas terminam no mês dele. |
+1. **Tempo de proveito** (teto de parcelas): a compra não pode continuar na fatura depois que acabou de servir. "Não quero
+   um jogo de PS5 na fatura por um ano depois que já zerei." Parcelas ≤ meses de proveito.
+2. **Peso na fatura** (piso de parcelas): a parcela não pode pesar demais. Parcela ≤ **15% do teto da fatura** (padrão; o
+   chefe muda) **e** a fatura do mês continua dentro do teto.
+
+Entre os dois, fica o **menor número de parcelas que não pesa**: paga logo, sem apertar.
+
+Exemplo do chefe: jogo de R$ 250, fatura média de R$ 500, zera em uns 4 meses, até 12x sem juros.
+- 12x de R$ 20: leve, mas fica 8 meses na fatura depois de zerado. **Passa do proveito.**
+- 2x de R$ 125: 25% da fatura. **Pesa demais.**
+- 3x de R$ 83: 17%. Ainda pesa.
+- **4x de R$ 62,50: 12,5%, termina junto com o proveito. É esta.**
+
+Se nenhum número de parcelas cabe nos dois limites (proveito curto e compra cara para a fatura), o veredito diz isso
+com todas as letras: "pesa demais para o tempo que vai durar; vale juntar antes e comprar depois". Nunca força.
+
+A natureza da compra preenche o tempo de proveito (o chefe ajusta no formulário):
+
+| Natureza | Exemplos | Proveito padrão | Regra |
+|---|---|---|---|
+| **Consumo na hora** | Uber, iFood, cinema, mercado do dia | 0 | **Nunca parcelado.** Crédito à vista se a fatura tem folga no teto; senão pix. |
+| **Lazer** | jogo, livro, ingresso de curso curto | 3 meses | Proveito curto: poucas parcelas, pelo peso. |
+| **Dura pouco** | roupa, tênis, fone barato | 6 meses | Idem. |
+| **Durável** | geladeira, eletrodoméstico, console, móvel | 24 meses | Usa o **máximo de parcelas sem juros** que respeite o peso (geladeira 12x sem juros: sim). |
+| **Com data** | viagem, show, evento | até a data | **Nenhuma parcela depois do evento.** |
 
 Valem para todas:
-- Com **desconto no pix maior que o rendimento** do dinheiro no período, pix ganha (é a R1).
-- **Parcela mínima** (padrão R$ 100, o chefe muda): abaixo dela não parcela. Sem isso a fatura vira pó de parcelinhas,
-  difícil de acompanhar.
-- Juros só entram se o chefe informar parcelamento com juros; aí a R1 mostra quanto custa.
+- **Com desconto no pix ou à vista**, a R1 decide se o desconto ganha do parcelado.
+- **Parcelado com juros** só se o chefe informar; a R1 mostra quanto custa, e quase sempre perde.
+- Crédito à vista (1x) e pix sem desconto: o crédito ganha o rendimento até a fatura, **se** a fatura tem folga no teto.
 
-**A pergunta do chefe, jogo de tabuleiro ou videogame:** são **duráveis** (duram anos), então crédito sem juros vale.
-- Videogame de R$ 3.000 em 10x sem juros: crédito em 10x, se as faturas couberem no teto.
-- Jogo de tabuleiro de R$ 250: durável, mas pequeno. Com parcela mínima de R$ 100, no máximo 2x; na prática **crédito
-  à vista**, pagando só na fatura (o dinheiro rende até lá). Pix só se tiver desconto no pix.
+**Jogo de tabuleiro ou videogame?** O console é **durável**: até 12x sem juros, se a parcela respeitar o peso. O jogo
+(de console ou de tabuleiro) é **lazer**: o proveito curto manda, e o peso escolhe entre 1x e poucas parcelas, como no
+exemplo acima.
 
 Quem escolhe a natureza é o chefe, em botões no formulário. O Safra **pré-seleciona** por um dicionário de palavras
-(iFood → consumo na hora; geladeira → durável), sem LLM. A vida útil vem preenchida pela natureza e ele pode mudar.
+(iFood → consumo na hora; geladeira → durável), sem LLM.
 
 ### R5. Caixinhas
 
 Rendimento líquido projetado (mês, 6 meses, 1 ano) de cada caixinha, com o imposto do prazo, e a diferença entre elas
-("a de 120% rende R$ X a mais por mês com o mesmo saldo"). Liquidez diária: o imposto conta pelo tempo que o dinheiro
-fica, por isso a R1 usa o prazo de cada parcela.
+("a de 120% rende R$ X a mais por mês com o mesmo saldo"). Cada caixinha tem um **papel**: `reserva` ou `investimento`
+(o chefe marca qual é qual).
+
+### R6. Plano: reserva primeiro, depois objetivos
+
+1. **Reserva de emergência = 6 × renda mensal** (regra do chefe; o número de meses ele muda). É o **objetivo 1**, sempre.
+   O padrão mais citado é 6 meses de **custo de vida**; usar a renda é mais conservador (a reserva fica maior), e é o que
+   ele escolheu.
+2. **Enquanto a reserva não está completa**, todo o investimento mínimo vai para ela. O painel mostra quanto falta e em
+   quantos meses fica pronta no ritmo atual.
+3. **Reserva completa:** os aportes passam para os **objetivos** que o chefe cadastrar (nome, valor, prazo, ordem). Cada
+   um mostra quanto falta, quanto por mês para chegar no prazo e se o ritmo atual chega.
+4. **Reserva abaixo do alvo** (depois de uma retirada, ou porque a renda subiu): volta a ser a prioridade, até repor.
+
+### R7. Pedido de retirada (o chefe pergunta antes de tirar)
+
+O chefe manda: **valor**, **para quê** (texto curto) e o **motivo** em botões: saúde, casa ou carro (conserto
+necessário), perda de renda, compra planejada, oportunidade, outro. O Safra responde com a conta à mostra:
+
+- **Emergência de verdade** (saúde, conserto necessário, perda de renda): é para isso que a reserva existe. **Retirar.**
+  Mostra quanto a reserva fica, quanto tempo leva para repor no ritmo atual e de onde tirar (a caixinha de menor
+  rendimento primeiro).
+- **Compra planejada, oportunidade, outro:** **não sai da reserva.** Ele compara, com a R1 e a R4, parcelar no crédito
+  sem juros (se a natureza e o peso deixarem) ou juntar antes (quanto por mês, por quantos meses). Se o dinheiro sai de
+  uma caixinha de investimento (não da reserva), mostra o que se perde de rendimento.
+- **Melhor momento para tirar:** dinheiro aplicado há **menos de 30 dias** paga IOF sobre o rendimento (cada aporte conta
+  separado), e o IR cai com o tempo (22,5% até 180 dias, 20% até 360). Se der para esperar alguns dias até o aporte
+  completar 30 dias, ele avisa. Como o Safra não sabe a data de cada aporte, o chefe informa no pedido se houve aporte
+  no último mês.
+- O pedido e o que o chefe decidiu ficam no histórico. **Retirada é só registro**: o Safra nunca move dinheiro.
 
 ## Banco (`020_safra.sql`)
 
 | Tabela | Para quê | Campos principais |
 |---|---|---|
-| `safra_caixinhas` | Os CDBs | `nome`, `percentual_cdi` (100, 120), `saldo`, `liquidez` ('diaria' ou 'vencimento'), `vencimento` (opcional), `ativa`, `atualizado_em` |
+| `safra_caixinhas` | Os CDBs | `nome`, `percentual_cdi` (100, 120), `saldo`, `papel` ('reserva' ou 'investimento'), `liquidez` ('diaria' ou 'vencimento'), `vencimento` (opcional), `ativa`, `atualizado_em` |
 | `safra_cartoes` | O cartão (a tela mostra um; o banco aceita mais) | `nome`, `limite`, `dia_fechamento`, `dia_vencimento`, `teto_fatura` (o definido; nulo = ainda não definiu), `ativo` |
-| `safra_compromissos` | O que já pesa nas faturas | `cartao_id`, `descricao`, `tipo` ('fixo' ou 'parcelada'), `valor_parcela`, `primeiro_mes`, `parcelas_total` (nulo no fixo), `origem` ('manual', 'simulacao'), `simulacao_id`, `ativo` |
-| `safra_simulacoes` | Cada "posso comprar?" e o que o chefe fez | `descricao`, `natureza`, `valor_avista`, `desconto_avista`, `parcelas_sem_juros`, `valor_parcelado`, `data_evento`, `vida_util_meses`, `caixinha_id`, `resultado` (JSONB: veredito e contas), `decisao` ('avista', 'parcelado', 'desisti', nulo), `criado_em` |
-| `safra_config` | Uma linha só | `aporte_minimo_pct` (10), `parcela_minima` (100), `renda_manual` (opcional), `cdi_manual_aa` (opcional), `cdi_bc_aa` e `cdi_bc_em` (cache do Banco Central) |
+| `safra_compromissos` | O que já pesa nas faturas | `cartao_id`, `descricao`, `tipo` ('fixo' ou 'parcelada'), `valor_parcela`, `primeiro_mes`, `parcelas_total` (nulo no fixo), `origem` ('manual' ou 'simulacao'), `simulacao_id`, `ativo` |
+| `safra_simulacoes` | Cada "posso comprar?" e o que o chefe fez | `descricao`, `natureza`, `valor_avista`, `desconto_avista`, `parcelas_sem_juros`, `valor_parcelado`, `meses_proveito`, `data_evento`, `caixinha_id`, `resultado` (JSONB), `decisao` ('avista', 'parcelado', 'pix', 'desisti' ou nulo) |
+| `safra_objetivos` | O que vem depois da reserva | `nome`, `valor_alvo`, `prazo` (opcional), `ordem`, `concluido` |
+| `safra_retiradas` | Cada pedido de retirada e a decisão | `valor`, `para_que`, `motivo`, `aporte_recente`, `caixinha_id`, `resultado` (JSONB), `decisao` ('retirei', 'parcelei', 'esperei', 'desisti' ou nulo) |
+| `safra_config` | Uma linha só | `investimento_min_pct` (20), `reserva_meses` (6), `peso_max_parcela_pct` (15), `renda_manual`, `cdi_manual_aa`, `cdi_bc_aa` e `cdi_bc_em` (cache do Banco Central) |
 | `safra_relatorios` | S6 | `mes_referencia` UNIQUE, `relatorio` JSONB, `modelo`, `tokens_in`, `tokens_out`, `custo_usd` |
 
 Decisões:
 - "Comprei parcelado" numa simulação vira **compromisso** sozinho (escrita no banco próprio, não precisa de confirmação).
   "Comprei à vista" no crédito vira compromisso de uma parcela; no pix, nada.
+- "Retirei" num pedido **não** mexe no saldo sozinho: o chefe atualiza o saldo da caixinha (o Safra não sabe o valor exato que caiu).
 - Compromisso que terminou não é apagado: `ativo` some da projeção, o histórico fica.
 - Todas entram em `tests/conftest.py::_TABELAS`.
 - Agente no `seed.py`: `especialidade: "safra"`, cor própria (a definir na S5, sem repetir as do prédio), extroversão baixa.
@@ -123,7 +176,7 @@ Decisões:
 
 | Onde | LLM? | Por quê |
 |---|---|---|
-| Rendimento, à vista x parcelado, limite, teto, crédito x pix | **não** | É conta: tem resposta certa, e LLM erra conta |
+| Rendimento, à vista x parcelado, limite, teto, crédito x pix, melhor parcelamento, reserva, retirada | **não** | É conta e regra: tem resposta certa, e LLM erra conta |
 | Pré-seleção da natureza da compra | **não** | Dicionário de palavras; quem decide é o chefe |
 | Texto do veredito | **não** | Modelo de frase com os números ("parcelado ganha: R$ 46 a mais na caixinha") |
 | **Relatório do mês (S6)** | **sim** | Síntese: o que mudou, como as decisões do mês se saíram, o que olhar no próximo |
@@ -143,19 +196,21 @@ centavos de dólar por mês.
    `safra_config`); tempo-limite curto; sem nova tentativa automática. Falhou: usa o último valor guardado ou o CDI
    digitado, e o painel mostra a data do valor usado. (Neste ambiente de nuvem a API está bloqueada pela rede; nos
    testes ela é simulada.)
-4. **Validação na entrada:** valores maiores que zero, 1 a 24 parcelas, percentual do CDI entre 1 e 300, data do evento
-   no futuro. Erro → 422 com mensagem legível.
+4. **Validação na entrada:** valores maiores que zero, 1 a 24 parcelas, percentual do CDI entre 1 e 300, percentuais da
+   configuração entre 0 e 100, data do evento no futuro. Erro → 422 com mensagem legível.
 5. **Safra só lê a Cifra.** Nunca escreve em `transacoes` nem em nada dela.
 6. **Custo nunca na UI** (o relatório grava modelo, tokens e custo, como todos).
 7. **Simulação é sugestão.** Quem compra é o chefe; o Safra só registra o que ele disser que fez.
 8. **Avisos só no painel** (decisão do chefe), calculados na leitura: caixinha com vencimento perto, fatura projetada
-   acima do teto, limite livre baixo. Nada de mensagem no chat, nada no tick. O Safra **não** ganha handler de trabalho
+   acima do teto, limite livre baixo, reserva abaixo do alvo, teto definido que come o investimento mínimo. Nada de mensagem no chat, nada no tick. O Safra **não** ganha handler de trabalho
    no tick (não tem o que fazer sozinho).
 
 ## Painel (S5)
 
 Duas abas, sem chat (princípio 5):
-- **Carteira:** as duas caixinhas (saldo, % do CDI, rende líquido por mês), a diferença entre elas, o CDI usado e a data dele.
+- **Carteira e plano:** as caixinhas (saldo, % do CDI, papel, rende líquido por mês), o CDI usado e a data dele, a
+  reserva (barra até 6 × renda, quanto falta, quando fica pronta), os objetivos em ordem e o **"posso tirar?"** (pedido
+  de retirada → card com o veredito).
 - **Planejamento:** cartão (limite, teto definido e o ideal com a conta), as **próximas 12 faturas** em barras contra o
   teto e o limite, a lista de compromissos (adicionar, encerrar) e o **"posso comprar?"**: formulário curto → card com o
   veredito (à vista/parcelado, crédito/pix, em quantas vezes, cabe/não cabe) e "abrir a conta". Embaixo, o histórico das
@@ -168,10 +223,10 @@ todo agente (receita do `frontend/src/features/predio/AGENTS.md`).
 
 | Fase | Entrega | Testes principais |
 |---|---|---|
-| **S1** | Migration, seed, cadastro: caixinhas, cartão, compromissos, config (CRUD por API) | Validações (422), CRUD, compromisso que termina sai da projeção, tabelas limpas entre testes |
-| **S2** | Motor puro de cálculo: rendimento líquido, IR por prazo, valor presente (R1); CDI do Banco Central com cache e plano B | Vetores fixos (o exemplo da geladeira acima vira teste), troca de IR na virada de 180/360/720 dias, uma busca por dia, falha do BC usa o guardado |
-| **S3** | Leitura da Cifra (renda, gastos fora do cartão, fatura média) e projeção das 12 faturas + teto ideal (R2, R3) | Dados reais no Postgres de teste; sem extrato → pede à mão; limite liberando parcela a parcela |
-| **S4** | "Posso comprar?" (R1 a R4), histórico, "comprei" vira compromisso | Tabela de casos: iFood, geladeira 12x, viagem em 4 meses com 10x oferecidas (só 4x), videogame, jogo de tabuleiro, compra que estoura o limite, pix com desconto |
+| **S1** | Migration, seed, cadastro: caixinhas, cartão, compromissos, objetivos, configuração (API) | Validações (422), cadastro e edição, compromisso encerrado sai da lista ativa, tabelas limpas entre testes |
+| **S2** | Motor puro de cálculo: rendimento líquido, IR e IOF por prazo, valor presente (R1); CDI do Banco Central com cache e plano B | Vetores fixos (o exemplo da geladeira vira teste), virada de IR em 180/360/720 dias, uma busca por dia, falha do BC usa o guardado |
+| **S3** | Leitura da Cifra (renda, gastos fora do cartão), projeção das 12 faturas, teto ideal e investimento mínimo (R2, R3), reserva e objetivos (R6) | Dados reais no Postgres de teste; sem extrato → pede à mão; limite liberando parcela a parcela; reserva incompleta recebe tudo |
+| **S4** | "Posso comprar?" (R1, R4) e "posso tirar?" (R7), histórico, "comprei" vira compromisso | Casos: iFood, jogo de R$ 250 (4x), geladeira 12x, console, viagem em 4 meses com 10x oferecidas (só 4x), compra que estoura o limite, pix com desconto, retirada de emergência, retirada para compra (não sai da reserva), aporte com menos de 30 dias |
 | **S5** | Painel (duas abas) e Safra no 2º andar | Vitest (hooks e lógica de tela) e navegador com console limpo |
 | **S6** | Relatório do mês (LLM) | Trava de um por mês com `call_count == 0`, gasto registrado, ticker na saída é rejeitado |
 

@@ -14,6 +14,18 @@ from agents.safra import banco_central
 HOJE = date(2026, 11, 27)
 
 
+class TestFormato:
+    @pytest.mark.parametrize("valor,texto", [("1400", "R$ 1.400,00"), ("2806.444", "R$ 2.806,44"), ("0.5", "R$ 0,50"),
+                                             ("1234567.89", "R$ 1.234.567,89"), ("-43.56", "-R$ 43,56")])
+    def test_reais(self, valor, texto):
+        assert calc.reais(D(valor)) == texto
+
+    @pytest.mark.parametrize("valor,texto", [("20", "20%"), ("20.00", "20%"), ("6.5", "6,5%"), ("15.50", "15,5%")])
+    def test_pct_sem_notacao_cientifica(self, valor, texto):
+        # regressão: `Decimal("20").normalize()` vira "2E+1" e a conta do teto saía "investir 2E+1%"
+        assert calc.pct(D(valor)) == texto
+
+
 class TestImposto:
     @pytest.mark.parametrize("dias,aliquota", [(1, "0.225"), (180, "0.225"), (181, "0.20"), (360, "0.20"), (361, "0.175"),
                                                (720, "0.175"), (721, "0.15")])
@@ -185,7 +197,8 @@ class TestCarteiraECalculadora:
         r = carteira.comparar(D("2850"), 12, D("250"), hoje=HOJE)
         assert r["caixinha"]["nome"] == "Turbo"
         assert r["vencedor"] == "parcelado"
-        assert "Parcelado ganha" in r["frase"] and "Turbo" in r["frase"]
+        # CDI simulado de 14,9% (fixture `bc`), não os 14% dos vetores acima: por isso o número difere do exemplo do desenho
+        assert r["frase"] == "Parcelado ganha: basta deixar R$ 2.795,23 na Turbo para pagar as parcelas, R$ 54,77 a menos que os R$ 2.850,00 à vista."
 
     def test_calculadora_sem_cdi_recusa_com_a_frase_do_aviso(self, bc):
         bc["resposta"] = RuntimeError("fora do ar")

@@ -10,6 +10,7 @@ from decimal import Decimal
 from agents.safra import banco_central
 from resolvers import safra
 from resolvers import safra_calculo as calculo
+from resolvers.safra_calculo import pct, reais
 from utils.query_executor import executar_query
 
 # Até quantos dias o CDI do Banco Central ainda conta como "atual": fim de semana e feriado prolongado sem dado novo
@@ -80,12 +81,12 @@ def _caixinha_da_conta(caixinha_id: int | None) -> dict:
 def frase_da_comparacao(r: calculo.Comparacao, caixinha: str) -> str:
     """O veredito em uma frase, com os números (modelo de frase, sem LLM)."""
     if r.vencedor == "empate":
-        return f"Dá na mesma: pagar à vista ou deixar R$ {r.valor_presente} rendendo na {caixinha} para as parcelas."
+        return f"Dá na mesma: pagar à vista ou deixar {reais(r.valor_presente)} rendendo na {caixinha} para as parcelas."
     if r.vencedor == "parcelado":
-        return (f"Parcelado ganha: basta deixar R$ {r.valor_presente} na {caixinha} para pagar as parcelas, "
-                f"R$ {r.vantagem} a menos que os R$ {r.avista} à vista.")
-    return (f"À vista ganha: R$ {r.vantagem} a menos do que deixar R$ {r.valor_presente} na {caixinha} para as parcelas. "
-            f"O desconto empata a partir de {r.desconto_empate_pct}%.")
+        return (f"Parcelado ganha: basta deixar {reais(r.valor_presente)} na {caixinha} para pagar as parcelas, "
+                f"{reais(r.vantagem)} a menos que os {reais(r.avista)} à vista.")
+    return (f"À vista ganha: {reais(r.vantagem)} a menos do que deixar {reais(r.valor_presente)} na {caixinha} para as parcelas. "
+            f"O desconto empata a partir de {pct(r.desconto_empate_pct)}.")
 
 
 def comparar(valor_avista: Decimal, parcelas: int, valor_parcela: Decimal, caixinha_id: int | None = None,

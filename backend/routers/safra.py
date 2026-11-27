@@ -9,6 +9,7 @@ from pydantic import BaseModel, Field
 
 from resolvers import safra as resolver
 from resolvers import safra_carteira as carteira
+from resolvers import safra_planejamento as planejamento
 
 router = APIRouter(prefix="/safra", tags=["safra"])
 
@@ -202,3 +203,10 @@ def obter_carteira():
 @router.post("/calcular/avista-ou-parcelado")
 def avista_ou_parcelado(corpo: ComparacaoInput):
     return _executar(carteira.comparar, **corpo.model_dump())
+
+
+# ---------------------------------------------------------------------------- S3: faturas, teto, plano e avisos
+
+@router.get("/planejamento")
+def obter_planejamento(cartao_id: int | None = None):
+    return _executar(planejamento.planejamento, cartao_id)

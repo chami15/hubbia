@@ -28,6 +28,22 @@ def centavos(v: Decimal) -> Decimal:
     return v.quantize(_CENTAVO, rounding=ROUND_HALF_UP)
 
 
+def reais(v: Decimal) -> str:
+    """R$ 1.400,00: o jeito que o chefe lê dinheiro. As frases do Safra usam isto, nunca o Decimal cru (R$ 1400.00)."""
+    sinal = "-" if v < 0 else ""
+    inteiro, centavos_ = f"{abs(centavos(v)):.2f}".split(".")
+    grupos = f"{int(inteiro):,}".replace(",", ".")
+    return f"{sinal}R$ {grupos},{centavos_}"
+
+
+def pct(v: Decimal) -> str:
+    """20%, 6,5%: sem notação científica (o `normalize()` do Decimal dá "2E+1") e com vírgula."""
+    texto = f"{v:f}"
+    if "." in texto:
+        texto = texto.rstrip("0").rstrip(".")
+    return texto.replace(".", ",") + "%"
+
+
 def aliquota_ir(dias: int) -> Decimal:
     """IR regressivo da renda fixa, pelos dias corridos da aplicação."""
     if dias <= 180:

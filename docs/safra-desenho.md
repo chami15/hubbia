@@ -1,6 +1,6 @@
 # Safra: gerente do dinheiro (desenho para aprovação)
 
-> **Status:** **S1 e S2 feitas** (cadastro e calculadora). Desenho de 2026-11-27, aprovado pelo chefe ("depois já comece fazendo"), com as correções dele do mesmo dia
+> **Status:** **S1 a S3 feitas** (cadastro, calculadora, faturas e plano). Desenho de 2026-11-27, aprovado pelo chefe ("depois já comece fazendo"), com as correções dele do mesmo dia
 > (sem parcela mínima: o melhor parcelamento é pelo tempo de proveito e pelo peso na fatura; investir no mínimo 20%;
 > plano com reserva de emergência primeiro; pedidos de retirada da reserva). Substitui `docs/investimentos-proposta.md`.
 > Branch `feat/safra`, a partir da `feat/andares` (o 2º andar já existe e está vazio esperando o Safra).
@@ -261,6 +261,23 @@ Ordem: backend primeiro (S1 a S4), tela depois (S5), LLM por último (S6).
 - Rotas: `GET /safra/cdi`, `GET /safra/carteira`, `POST /safra/calcular/avista-ou-parcelado`.
 - `tests/test_safra_calculo.py`: 44 testes, conferidos contra uma conta independente em float; mutações pegas (IR sobre
   o bruto, primeira parcela no dia da compra, busca contando só sucesso, ignorar o CDI digitado).
+
+### S3 como ficou (implementada, 2026-11-27)
+
+- `sql/safra_cifra.sql` + `resolvers/safra_cifra.py`: lê da Cifra (só `SELECT`, teste prova que nada muda) os 3 meses
+  completos antes do atual e tira as médias de renda, gastos fora do cartão e fatura paga. Classifica cada linha por
+  palavra-chave: pagamento de fatura, aplicar/resgatar caixinha (dinheiro que só trocou de lugar, fica de fora) ou normal.
+  Média só dos meses que têm extrato. Limitação: transferência entre contas próprias conta como renda e gasto, por isso
+  a **renda digitada vale mais** que a calculada.
+- `resolvers/safra_regras.py` (puro): as 12 faturas com o limite livre (o parcelado prende todas as parcelas que faltam
+  e vai soltando; o fixo só o mês dele), o teto ideal com a conta escrita, o plano (reserva = N × renda primeiro;
+  objetivos enchidos na ordem pelo saldo das caixinhas de investimento; prazo no ritmo do investimento mínimo, sem contar
+  rendimento, para errar para o lado pessimista) e os avisos do painel.
+- Dinheiro nas frases no padrão brasileiro (`reais()`: R$ 1.400,00; `pct()`: 20%). Achado no caminho: `Decimal.normalize()`
+  escrevia "investir 2E+1%"; virou teste de regressão.
+- Rota: `GET /safra/planejamento` (faturas, teto definido e ideal, médias da Cifra, renda e de onde veio, plano, avisos).
+- `tests/test_safra_planejamento.py`: 31 testes; mutações pegas (limite só da parcela do mês, caixinha contando como
+  renda, mês corrente na média, saldo investido ignorado nos objetivos).
 
 ## Fora desta versão (backlog, com o porquê)
 

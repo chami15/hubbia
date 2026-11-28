@@ -14,7 +14,7 @@ export function Campo({ rotulo, valor, aoMudar, aoSair, tipo = 'text', placehold
   dica?: string
 }) {
   return (
-    <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 12, color: 'var(--ink-dim)', width: largura, minWidth: 0, flex: largura ? undefined : 1 }}>
+    <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 13, color: 'var(--ink-dim)', width: largura, minWidth: 0, flex: largura ? undefined : 1 }}>
       {rotulo}
       <input
         type={tipo}
@@ -25,7 +25,7 @@ export function Campo({ rotulo, valor, aoMudar, aoSair, tipo = 'text', placehold
         onBlur={aoSair}
         style={CAMPO}
       />
-      {dica && <span style={{ fontSize: 11, color: 'var(--ink-faint)' }}>{dica}</span>}
+      {dica && <span style={{ fontSize: 12, color: 'var(--ink-dim)' }}>{dica}</span>}
     </label>
   )
 }

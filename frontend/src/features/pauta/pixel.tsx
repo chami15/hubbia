@@ -2,7 +2,7 @@
 // Regras: cantos em degraus (nunca arredondado), borda chapada de 2 px, sombra dura sem desfoque, fonte pixel, ícones
 // desenhados em grade 8x8 e ampliados por inteiro (crispEdges). Animação só com transform.
 import type { CSSProperties, ReactNode } from 'react'
-import { CONTORNO, COR, FONTE, degraus } from './estilos'
+import { CONTORNO, COR, FONTE_TITULO, degraus } from './estilos'
 
 
 /** Caixa com borda de 2 px em degraus. A borda é a caixa de fora; o miolo, a de dentro (clip-path corta borda CSS). */
@@ -54,8 +54,8 @@ export function Botao({ children, onClick, cheio, cor = COR, tinta = CONTORNO, d
       onClick={onClick}
       className="pauta-botao"
       style={{
-        fontFamily: FONTE,
-        fontSize: pequeno ? 12 : 14,
+        fontFamily: FONTE_TITULO,
+        fontSize: pequeno ? 12 : 13,
         lineHeight: 1,
         padding: pequeno ? '4px 7px' : '6px 11px',
         border: `2px solid ${cor}`,
@@ -110,7 +110,7 @@ export function Barra({ acesos, cor = COR }: { acesos: boolean[]; cor?: string }
 
 /** Rótulo pequeno em caixa alta (cabeçalho de seção). */
 export function Rotulo({ children, cor = 'var(--ink-dim)' }: { children: ReactNode; cor?: string }) {
-  return <div style={{ fontFamily: FONTE, fontSize: 12, letterSpacing: '0.08em', textTransform: 'uppercase', color: cor }}>{children}</div>
+  return <div style={{ fontFamily: FONTE_TITULO, fontSize: 11, letterSpacing: '0.09em', textTransform: 'uppercase', color: cor }}>{children}</div>
 }
 
 // ------------------------------------------------------------------------------------------------ ícones 8x8

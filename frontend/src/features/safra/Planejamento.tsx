@@ -5,7 +5,7 @@ import { mensagemDeErro } from '../../api/client'
 import { useAtualizarCartao, useCompromissos, useCriarCartao, useCriarCompromisso, useEncerrarCompromisso, usePlanejamento } from '../../hooks/useSafra'
 import type { Cartao, Planejamento as TPlanejamento } from '../../types/safra'
 import { Botao, Caixa, Rotulo } from '../pauta/pixel'
-import { COR, FONTE, LINHA, PEQUENO, RUIM } from './estilos'
+import { COR, FONTE_TITULO, LINHA, PEQUENO, RUIM } from './estilos'
 import { barrasDasFaturas, lerValor, mesCurto, primeiroDia, reais } from './logica'
 import { Campo, Escolha, Valor } from './pecas'
 import { PossoComprar } from './PossoComprar'
@@ -118,7 +118,7 @@ function Faturas({ plano }: { plano: TPlanejamento }) {
         {barras.map((b) => (
           <div key={b.mes} title={`${b.rotulo}: ${reais(b.valor)}`} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 2 }}>
             <div style={{ width: '100%', height: Math.max(2, (b.altura / 100) * ALTURA), background: b.acima ? RUIM : COR, opacity: b.acima ? 1 : 0.85 }} />
-            <span style={{ fontSize: 10, color: 'var(--ink-faint)', fontFamily: FONTE }}>{b.rotulo}</span>
+            <span style={{ fontSize: 11, color: 'var(--ink-dim)', fontFamily: FONTE_TITULO }}>{b.rotulo}</span>
           </div>
         ))}
       </div>

@@ -5,7 +5,10 @@ export const COR = 'var(--pauta)'
 export const PAPEL = '#fff3b0' // o post-it
 export const TINTA_PAPEL = '#3a2f12'
 export const CONTORNO = '#0b0c10'
-export const FONTE = 'var(--fonte-pixel)'
+// Fonte legível, a mesma dos outros painéis (pedido do chefe, 2026-11-28: a fonte pixel "mal dá para enxergar").
+// A pixel art fica nas bordas, nos ícones e no prédio; texto que se LÊ usa a fonte do corpo, e rótulo/botão a de títulos.
+export const FONTE = 'var(--fonte-corpo)'
+export const FONTE_TITULO = 'var(--fonte-display), ui-monospace, SFMono-Regular, Menlo, monospace'
 
 /** Retângulo com os cantos cortados em degraus de `s` px: o "arredondado" da pixel art (mesmo da bolha da Vita). */
 export function degraus(s: number): string {

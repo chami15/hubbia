@@ -329,6 +329,22 @@ organiza. Segue a receita do `AGENTS.md` do prédio.
   `lendo` e a rota dava 500 (modelo criado fora do `try`; e um tratador único de `OpenAIError` no `main.py` para
   todos os agentes); a tela não recarregava depois de uma ação que falhou (`onSettled`).
 
+## Frentes editáveis (produto de teste, 2026-11-30)
+
+Decisão do produto de teste (`docs/produto-comercial.md`): cada pessoa tem as suas frentes. Trabalho, faculdade e pessoal
+continuam como as iniciais. Migration `024_frentes_editaveis.sql`, rotas `POST /pauta/frentes`, `PATCH /pauta/frentes/{id}`,
+`PUT /pauta/frentes/ordem` (lista inteira das ativas) e `DELETE /pauta/frentes/{id}`.
+
+- **Apagar é `ativa = false`**: tarefas fechadas continuam apontando para a frente, o histórico não quebra. Com tarefa
+  **aberta**, 409 pedindo para mover antes (o detalhe da tarefa ganhou "mover para…"). Sempre fica pelo menos uma ativa.
+- **Nome único entre as ativas**, comparado sem maiúscula, acento ou pontuação (é assim que o nome vindo do LLM é casado);
+  o índice parcial da 024 é a rede no banco. Recriar uma frente apagada cria outra linha (a nova começa limpa).
+- **A Pauta enxerga na hora:** o prompt sai das frentes ativas. Frente que o LLM devolve e não existe (mais) faz só aquele
+  texto falhar com o motivo; pergunta aberta esconde a opção de frente apagada e mostra o nome novo.
+- Tarefa fechada de frente apagada só reabre depois de mudar de frente (senão ficaria aberta e invisível).
+
+Testes: `backend/tests/test_pauta_frentes.py` e `frontend/src/features/pauta/__testes__/logica.test.ts`.
+
 ## Testes por fase
 
 - **P1:** CRUD com Postgres real; texto escrito dentro da tarefa já nasce `organizada`; concluir/deixar de lado/reabrir;

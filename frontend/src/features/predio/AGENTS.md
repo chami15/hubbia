@@ -28,6 +28,7 @@ A arte vem do habblaud (MIT). Contexto e inventário completo: `docs/estudo-habb
 | `relogio.ts` | Relógio de mundo que para com a aba escondida (injetável, para teste). |
 | `atalho.ts` | Bolha de atalho ancorada no personagem (clique direito): quem tem atalho e a geometria pura (mundo → tela, encaixe sem sair da área). O HTML da bolha da Vita é `features/saude/BolhaVita.tsx`. |
 | `vagas.ts` | Quem está em cada vaga **de cada andar** e as salas ampliadas (`localStorage`, formato v2 por andar; converte o v1, que era só o térreo). É a única peça que muda quando isso for para o backend. |
+| `ativos.ts` | **Modo produto** (`GET /agentes/ativos`, hook `useLigados`): quem está ligado. `null` = todos (o hubbia de sempre). Desligado não entra nas vagas (nem do `localStorage`, que no produto usa outra chave), não anda, não abre painel e não dispara consulta da rota dele. |
 | `andares.ts` | **Os andares**: lado do núcleo (esquerda/direita), hall em cima ou embaixo, copa opcional, quantas salas. Andar novo = uma entrada aqui. |
 | `edificio.ts` | Todos os andares vivos ao mesmo tempo (sem DOM): uma simulação por andar, viagens de elevador entre eles, visitas entre andares, vagas e obras por andar, salas ampliadas e mudança de agente de andar. |
 | `trocaDeAndar.ts` / `useElevador.ts` / `Elevador.tsx` | A troca de andar na tela: linha do tempo pura (portas fecham, andar troca escondido, portas abrem), o gancho que a roda, e o painel do elevador, as portas e o indicador de andar em pixel art. |

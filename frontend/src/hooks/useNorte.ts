@@ -6,8 +6,9 @@ const CHAVE_PROJETOS = ['norte', 'projetos']
 const chaveCardAtivo = (id: number) => ['norte', 'card-ativo', id]
 const chaveHistorico = (id: number) => ['norte', 'historico', id]
 
-export function useProjetos() {
-  return useQuery({ queryKey: CHAVE_PROJETOS, queryFn: apiNorte.listarProjetos })
+// `enabled`: quem usa fora do painel do Norte (humor no prédio) desliga quando o Norte está desligado (rota 404)
+export function useProjetos(enabled = true) {
+  return useQuery({ queryKey: CHAVE_PROJETOS, queryFn: apiNorte.listarProjetos, enabled })
 }
 
 export function useCardAtivo(projetoId: number) {

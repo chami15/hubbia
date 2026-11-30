@@ -2,7 +2,7 @@
 // nunca chama listarAgentes() direto — sempre por aqui, pra ganhar
 // cache/loading/erro de graça via TanStack Query.
 import { useQuery } from '@tanstack/react-query'
-import { listarAgentes, listarRelacionamentos } from '../api/agentes'
+import { listarAgentes, listarRelacionamentos, obterAgentesAtivos } from '../api/agentes'
 
 export function useAgentes() {
   return useQuery({
@@ -15,4 +15,10 @@ export function useAgentes() {
 // Afinidade entre colegas. A chave começa com 'agentes': o invalidar depois de cada tick (useMundo.ts) já a renova.
 export function useRelacionamentos() {
   return useQuery({ queryKey: ['agentes', 'relacionamentos'], queryFn: listarRelacionamentos })
+}
+
+// Quais agentes estão ligados (AGENTES_ATIVOS do backend). Não muda com o app aberto (é config do servidor): sem
+// refetch. Enquanto carrega ou se falhar, `data` fica undefined e quem usa trata como "todos" (o hubbia de sempre).
+export function useAgentesAtivos() {
+  return useQuery({ queryKey: ['agentes-ativos'], queryFn: obterAgentesAtivos, staleTime: Infinity })
 }

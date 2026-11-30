@@ -1,7 +1,9 @@
 import { useMemo } from 'react'
 import { AGENTES, type AgenteId } from '../features/predio/agentes'
 import { humorDe, sinaisPorAgente, type Humor } from '../features/predio/humor'
+import { especialidadeLigada } from '../features/predio/ativos'
 import { useAgentes } from './useAgentes'
+import { useLigados } from './useLigados'
 import { useMetricasInfra } from './useInfra'
 import { useMensagens } from './useMensagens'
 import { useProjetos } from './useNorte'
@@ -12,9 +14,12 @@ import { useOrcamentoDoDia, useTickAtual } from './useTick'
 export function useHumores(): Map<AgenteId, { humor: Humor; motivo: string }> {
   const { data: agentes } = useAgentes()
   const { data: mensagens } = useMensagens()
-  const { data: metricas } = useMetricasInfra(1)
+  // Métricas (Motriz) e projetos (Norte) batem na rota do agente: com ele desligado no backend é 404. Só pergunta depois
+  // de saber quem está ligado; sem a resposta, o humor dele só não aparece (ele nem está no prédio).
+  const { pronto, ligados } = useLigados()
+  const { data: metricas } = useMetricasInfra(1, pronto && especialidadeLigada('infra', ligados))
   const { data: orcamento } = useOrcamentoDoDia()
-  const { data: projetos } = useProjetos()
+  const { data: projetos } = useProjetos(pronto && especialidadeLigada('norte', ligados))
   const { data: tick } = useTickAtual()
 
   return useMemo(() => {

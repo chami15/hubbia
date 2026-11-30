@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { RetratoAgente } from '../agentes/RetratoAgente'
 import { AGENTES, agentePorId, corCss, ehConceito, type AgenteId } from './agentes'
 import { ANDARES, andarPorId } from './andares'
+import { agenteLigado, type Ligados } from './ativos'
 import type { Mundo, ResumoAgente } from './mundo'
 
 // Gerência do prédio: quem está em cada sala (abrir, dispensar) e o catálogo de quem pode entrar. Abre pela
@@ -14,13 +15,15 @@ const MONO = 'var(--fonte-display), ui-monospace, SFMono-Regular, Menlo, monospa
 
 interface Props {
   mundo: Mundo
+  /** Quem o backend tem ligado (`null` = todos). Desligado não entra no catálogo: não dá para contratar quem não tem backend. */
+  ligados: Ligados
   /** Vaga clicada no prédio: o agente escolhido entra nela. Sem vaga, entra na próxima livre. */
   vaga?: number
   aoAbrir: (id: AgenteId) => void
   aoFechar: () => void
 }
 
-export function PainelPredio({ mundo, vaga, aoAbrir, aoFechar }: Props) {
+export function PainelPredio({ mundo, ligados, vaga, aoAbrir, aoFechar }: Props) {
   const [presentes, setPresentes] = useState<ResumoAgente[]>(() => mundo.agentes())
   const [temEspaco, setTemEspaco] = useState(() => mundo.temEspaco())
 
@@ -36,7 +39,7 @@ export function PainelPredio({ mundo, vaga, aoAbrir, aoFechar }: Props) {
   const comSala = Object.values(mundo.vagas()).flat().filter((v): v is string => v !== null)
   const noPredio = new Set([...comSala, ...presentes.map((p) => p.id)])
   const andarVisivel = andarPorId(mundo.andarVisivel())
-  const disponiveis = AGENTES.filter((a) => !noPredio.has(a.id))
+  const disponiveis = AGENTES.filter((a) => !noPredio.has(a.id) && agenteLigado(a, ligados))
 
   function adicionar(id: AgenteId) {
     if (mundo.adicionar(id, vaga)) {

@@ -7,6 +7,8 @@ import { PainelPredio } from '../predio/PainelPredio'
 import { IndicadorDeAndar, PainelElevador, PortasDoElevador } from '../predio/Elevador'
 import { useElevador } from '../predio/useElevador'
 import { statusNoPredio } from '../predio/status'
+import { idLigado, type Ligados } from '../predio/ativos'
+import { useLigados } from '../../hooks/useLigados'
 import { PainelDoAgente } from '../agentes/PainelDoAgente'
 import { PainelMensagens } from '../agentes/PainelMensagens'
 import { PainelConfiguracoes } from './PainelConfiguracoes'
@@ -79,18 +81,28 @@ export function Escritorio() {
   const { data: tick } = useTickAtual()
   const agentesAoVivoRef = useRef<typeof agentesAoVivo>(undefined)
   agentesAoVivoRef.current = agentesAoVivo
+  // Modo produto (GET /agentes/ativos): quem está desligado no backend não entra no prédio nem abre painel (o router
+  // dele não existe, daria 404). `null` = todos, o hubbia de sempre. Ref para os callbacks do mundo, criados uma vez.
+  const { pronto: ligadosProntos, ligados, chave: chaveLigados } = useLigados()
+  const ligadosRef = useRef<Ligados>(ligados)
+  ligadosRef.current = ligados
 
   const abrirAgente = useCallback((id: AgenteId) => {
+    // painel de agente desligado nunca abre (defesa: ele nem deveria estar no prédio para ser clicado)
+    if (!idLigado(id, ligadosRef.current)) return
     // o Motriz não tem painel de agente: a sala de máquinas É o trabalho dele
     setAtalho(null)
     setPainel(id === 'motriz' ? { tipo: 'maquinas' } : { tipo: 'agente', id })
   }, [])
 
-  // o prédio é criado uma vez; dados entram pelos métodos dele (ver efeitos abaixo)
+  // O prédio é criado uma vez; dados entram pelos métodos dele (ver efeitos abaixo). Espera saber quem está ligado:
+  // montar com todos e depois tirar quem é desligado mostraria a Cifra e cia. chegando e indo embora no modo produto.
+  // Se a lista mudar (só acontece se a consulta falhou e depois voltou), o prédio é remontado com a disposição certa.
   useEffect(() => {
     const hospedeiro = hospedeiroRef.current
-    if (!hospedeiro) return
-    const disposicao = carregarDisposicao()
+    if (!hospedeiro || !ligadosProntos) return
+    const lig = ligadosRef.current
+    const disposicao = carregarDisposicao(lig)
     const m = criarMundo(hospedeiro, {
       vagas: disposicao.vagas,
       ampliadas: disposicao.ampliadas,
@@ -108,11 +120,11 @@ export function Escritorio() {
         setAtalho(null)
         setElevadorAberto(true)
       },
-      aoMudarVagas: salvarVagas,
+      aoMudarVagas: (vagas, ampliadas) => salvarVagas(vagas, ampliadas, lig),
     })
     setMundo(m)
     return () => m.destruir()
-  }, [abrirAgente])
+  }, [abrirAgente, ligadosProntos, chaveLigados])
 
   // Hora do mundo: conta sobre o tempo real (ver relogioDoMundo.ts). O prédio recebe a hora com fração a cada segundo
   // (o céu muda aos poucos); o React só guarda a hora CHEIA, que é o que o status ("dormindo") precisa, para a tela
@@ -319,9 +331,12 @@ export function Escritorio() {
           <BotaoBarra titulo="configurações" ativo={painel?.tipo === 'configuracoes'} onClick={() => alternar({ tipo: 'configuracoes' })}>
             <IconeConfiguracoes tamanho={18} />
           </BotaoBarra>
-          <BotaoBarra titulo="sala de máquinas" ativo={painel?.tipo === 'maquinas'} onClick={() => alternar({ tipo: 'maquinas' })}>
-            <IconeSalaDeMaquinas tamanho={18} />
-          </BotaoBarra>
+          {/* a sala de máquinas é o painel do Motriz: some com ele desligado (as rotas /infra dariam 404) */}
+          {idLigado('motriz', ligados) && (
+            <BotaoBarra titulo="sala de máquinas" ativo={painel?.tipo === 'maquinas'} onClick={() => alternar({ tipo: 'maquinas' })}>
+              <IconeSalaDeMaquinas tamanho={18} />
+            </BotaoBarra>
+          )}
           <button
             onClick={() => setAutoLigado((v) => !v)}
             disabled={dryRunAtivo}
@@ -396,17 +411,18 @@ export function Escritorio() {
         )}
         {elevador.troca && <PortasDoElevador troca={elevador.troca} />}
 
-        {atalho === 'vita' && <BolhaVita ancora={ancoraDoAtalho} area={areaRef} aoFechar={fecharAtalho} />}
+        {atalho === 'vita' && idLigado('vita', ligados) && <BolhaVita ancora={ancoraDoAtalho} area={areaRef} aoFechar={fecharAtalho} />}
 
-        {painel?.tipo === 'agente' && agentePorId(painel.id) && <PainelDoAgente agenteId={painel.id} aoFechar={() => setPainel(null)} />}
+        {painel?.tipo === 'agente' && agentePorId(painel.id) && idLigado(painel.id, ligados) && <PainelDoAgente agenteId={painel.id} aoFechar={() => setPainel(null)} />}
         {painel?.tipo === 'mensagens' && <PainelMensagens aoFechar={() => setPainel(null)} />}
         {painel?.tipo === 'configuracoes' && (
           <PainelConfiguracoes aoFechar={() => setPainel(null)} dryRunAtivo={dryRunAtivo} aoAlternarDryRun={aoAlternarDryRun} ultimoResultado={ultimoResultado} />
         )}
-        {painel?.tipo === 'maquinas' && <PainelSalaDeMaquinas aoFechar={() => setPainel(null)} />}
+        {painel?.tipo === 'maquinas' && idLigado('motriz', ligados) && <PainelSalaDeMaquinas aoFechar={() => setPainel(null)} />}
         {painel?.tipo === 'predio' && mundo && (
           <PainelPredio
             mundo={mundo}
+            ligados={ligados}
             vaga={painel.vaga}
             aoAbrir={(id) => {
               // agente em outro andar: o elevador leva até ele antes de abrir o painel

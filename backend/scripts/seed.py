@@ -2,10 +2,17 @@
 
 Idempotente: pode rodar quantas vezes quiser.
 Uso (a partir da pasta backend/):  python -m scripts.seed
+
+Modo vazio, para o banco de um testador (docs/deploy-vps.md):  python -m scripts.seed --vazio
+Cria só o necessário para o app abrir: o chefe, os agentes ligados em AGENTES_ATIVOS (o registro de gasto precisa
+da linha do agente), os relacionamentos entre eles e as frentes iniciais. Nada de eventos do mundo nem qualquer dado
+de uso: `tests/test_seed.py` prova que o banco sai sem dado pessoal.
 """
+import argparse
 import itertools
 import json
 
+from utils import agentes_ativos
 from utils.query_executor import executar_query
 
 # Agentes iniciais. O chefe é você (tipo='chefe'); os demais são colaboradores.
@@ -146,10 +153,13 @@ EVENTOS_MUNDO = [
 ]
 
 
-def main() -> None:
+def main(vazio: bool = False) -> None:
     ids: dict[str, int] = {}
 
-    for a in AGENTES:
+    agentes = AGENTES
+    if vazio:
+        agentes = [a for a in AGENTES if agentes_ativos.esta_ativo(a["especialidade"])]
+    for a in agentes:
         rows = executar_query(
             "agentes:upsert",
             returning=True,
@@ -176,6 +186,13 @@ def main() -> None:
             params=(origem, destino),
         )
 
+    # as três da migration 015; só entra algo se não houver nenhuma frente ativa
+    executar_query("frentes:inserir_iniciais_se_vazio", commit=True)
+
+    if vazio:
+        print("Seed vazio OK (sem eventos do mundo, sem dado de uso).")
+        return
+
     total_eventos = executar_query("eventos_mundo:contar")[0]["total"]
     if total_eventos == 0:
         for descricao in EVENTOS_MUNDO:
@@ -188,4 +205,10 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    main()
+    parser = argparse.ArgumentParser(description="Popula o banco do hubbia.")
+    parser.add_argument("--vazio", action="store_true", help="Banco de testador: só o necessário, sem dado pessoal.")
+    try:
+        main(vazio=parser.parse_args().vazio)
+    finally:
+        from utils.connection import close_pool
+        close_pool()  # sem isto o processo esperava 5 s por thread do pool ao sair, com aviso no terminal

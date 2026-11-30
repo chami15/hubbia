@@ -10,6 +10,11 @@ def listar_agentes():
     return resolver.listar_agentes()
 
 
+@router.get("/ativos")
+def obter_agentes_ativos():
+    return resolver.obter_agentes_ativos()
+
+
 @router.get("/relacionamentos")
 def listar_relacionamentos():
     return resolver.listar_relacionamentos()

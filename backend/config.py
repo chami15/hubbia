@@ -12,6 +12,13 @@ class Settings(BaseSettings):
     # Banco
     database_url: str = "postgresql://hub:hub@localhost:5000/hub_agentes"
 
+    # Produto de teste (docs/produto-comercial.md). Quais agentes estão ligados: "todos" (o hubbia do chefe) ou a
+    # lista separada por vírgula, ex.: "pauta". Agente desligado não tem rota, não roda no tick e não gasta LLM
+    # (utils/agentes_ativos.py).
+    agentes_ativos: str = "todos"
+    # Origens que podem chamar a API pelo navegador, separadas por vírgula. Na VPS: a URL do frontend do testador.
+    cors_origins: str = "http://localhost:5173,http://localhost:3000"
+
     # LLM (OpenAI) — modelos trocáveis por .env
     openai_api_key: str = ""
     llm_model_cheap: str = "gpt-4o-mini"
@@ -106,6 +113,10 @@ class Settings(BaseSettings):
     pauta_sugestao_descartadas: int = 3         # últimas descartadas que entram como "não repetir"
     # P5 — clarear a vista
     pauta_revisao_tarefas_no_prompt: int = 40   # as mais urgentes pela conta; o resto não entra
+
+
+    def lista_cors_origins(self) -> list[str]:
+        return [o.strip().rstrip("/") for o in self.cors_origins.split(",") if o.strip()]
 
 
 settings = Settings()

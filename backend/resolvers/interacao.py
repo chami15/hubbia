@@ -40,6 +40,7 @@ from resolvers import financeiro as resolver_financeiro
 from resolvers import norte as resolver_norte
 from resolvers import saude as resolver_saude
 from resolvers import tick as resolver_tick
+from utils import agentes_ativos
 from utils.query_executor import executar_query
 
 _ESTADO_FALANDO = "falando"
@@ -434,7 +435,11 @@ async def processar_tick_completo(dry_run: bool = False) -> dict:
             "Orçamento diário esgotado — só o que não gasta LLM rodou neste tick."
         )
 
-    colaboradores = executar_query("agentes:listar_colaboradores_ativos")
+    # Agente desligado (AGENTES_ATIVOS) fica fora da rodada inteira: não checa trabalho (a checagem da Agenda já bate
+    # no Google), não puxa papo e não é destinatário de papo. É o que garante que nenhum LLM sai por ele.
+    colaboradores = [
+        c for c in executar_query("agentes:listar_colaboradores_ativos") if agentes_ativos.esta_ativo(c["especialidade"])
+    ]
     if not colaboradores:
         resultado["aviso"] = "Nenhum colaborador ativo."
         return resultado

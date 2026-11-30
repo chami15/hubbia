@@ -18,6 +18,8 @@ from fastapi.responses import JSONResponse
 from openai import OpenAIError
 
 from routers import agenda, agentes, financeiro, infra, interacao, mensagens, norte, pauta, relogio, safra, saude, tick
+from config import settings
+from utils import agentes_ativos
 from utils.connection import close_pool
 
 
@@ -27,22 +29,24 @@ async def lifespan(app: FastAPI):
     close_pool()
 
 
-app = FastAPI(title="Hub de Agentes — Backend", version="0.2.0", lifespan=lifespan)
-
-# Libera o front local (Vite) a consumir a API durante o desenvolvimento.
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=["http://localhost:5173", "http://localhost:3000"],
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
-
+# Router de cada agente: só é montado se o agente estiver ligado (AGENTES_ATIVOS, utils/agentes_ativos.py). Desligado,
+# a URL dá 404 e nenhum botão do painel dele consegue gastar LLM. A chave é a especialidade do agente.
+_ROUTERS_DE_AGENTE = {
+    "financeiro": financeiro.router,
+    "agenda": agenda.router,
+    "saude": saude.router,
+    "norte": norte.router,
+    "infra": infra.router,
+    "pauta": pauta.router,
+    "safra": safra.router,
+}
+# Do escritório, não de um agente: sempre montados. O tick e a interação filtram os agentes desligados por dentro.
+_ROUTERS_DO_ESCRITORIO = (agentes.router, mensagens.router, tick.router, interacao.router, relogio.router)
 
 
 # Erro da OpenAI que escapa dos agentes (o caso real: sem OPENAI_API_KEY, o erro sai ao CRIAR o modelo, antes do try
 # de cada um). Sem isto virava 500 cru, que o navegador mostra como "não consegui falar com o servidor". Um tratador só,
 # para todas as rotas, em vez de mexer nos dez lugares que criam modelo (regressão em tests/test_execucoes.py).
-@app.exception_handler(OpenAIError)
 async def erro_da_openai(_request: Request, exc: OpenAIError) -> JSONResponse:
     return JSONResponse(
         status_code=422,
@@ -50,20 +54,33 @@ async def erro_da_openai(_request: Request, exc: OpenAIError) -> JSONResponse:
     )
 
 
-app.include_router(agentes.router)
-app.include_router(mensagens.router)
-app.include_router(financeiro.router)
-app.include_router(agenda.router)
-app.include_router(saude.router)
-app.include_router(norte.router)
-app.include_router(tick.router)
-app.include_router(interacao.router)
-app.include_router(infra.router)
-app.include_router(relogio.router)
-app.include_router(pauta.router)
-app.include_router(safra.router)
+def criar_app() -> FastAPI:
+    """Monta o app a partir do `settings` do momento. Função (e não só o `app` do módulo) para os testes montarem
+    um app no modo produto sem reimportar nada."""
+    ligados = agentes_ativos.ativos()  # nome desconhecido em AGENTES_ATIVOS levanta aqui: o backend nem sobe
+
+    app = FastAPI(title="Hub de Agentes — Backend", version="0.2.0", lifespan=lifespan)
+
+    # Quem pode chamar a API pelo navegador: o Vite local por padrão; na VPS, a URL do frontend (CORS_ORIGINS).
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=settings.lista_cors_origins(),
+        allow_methods=["*"],
+        allow_headers=["*"],
+    )
+    app.add_exception_handler(OpenAIError, erro_da_openai)
+
+    for router in _ROUTERS_DO_ESCRITORIO:
+        app.include_router(router)
+    for especialidade, router in _ROUTERS_DE_AGENTE.items():
+        if especialidade in ligados:
+            app.include_router(router)
+
+    @app.get("/health", tags=["infra"])
+    def health():
+        return {"status": "ok"}
+
+    return app
 
 
-@app.get("/health", tags=["infra"])
-def health():
-    return {"status": "ok"}
+app = criar_app()

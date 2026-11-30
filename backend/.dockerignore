@@ -1,0 +1,7 @@
+# nada de segredo nem de ambiente local dentro da imagem
+.venv
+.env
+*.json
+__pycache__
+.pytest_cache
+tests

@@ -1,0 +1,30 @@
+# VPS do produto de teste (docs/deploy-vps.md): só o Postgres compartilhado mora aqui. Um banco por testador dentro
+# dele; os backends de cada um sobem pelo deploy/criar-testador.sh (um container por pessoa, porta própria).
+# O Caddy roda no host (apt), não aqui: o script edita o Caddyfile e recarrega sem derrubar ninguém.
+services:
+  db:
+    image: postgres:16
+    container_name: hubbia-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: hub
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?defina POSTGRES_PASSWORD em deploy/.env}
+      POSTGRES_DB: postgres
+    # só a própria máquina enxerga o banco; os backends entram pela rede "hubbia"
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    networks: [hubbia]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U hub"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  pgdata:
+
+networks:
+  hubbia:
+    name: hubbia

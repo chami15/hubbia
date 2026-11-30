@@ -1,0 +1,3 @@
+# segredos e o que o criar-testador.sh gera na VPS (um .env por pessoa, com chave e senha do banco)
+.env
+testadores/

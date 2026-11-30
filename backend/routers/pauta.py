@@ -26,6 +26,14 @@ class TextoInput(BaseModel):
     tarefa_id: int | None = None
 
 
+class FrenteInput(BaseModel):
+    nome: str = Field(..., max_length=80)  # o limite real (40) é do resolver, com mensagem legível
+
+
+class OrdemFrentesInput(BaseModel):
+    ids: list[int] = Field(..., max_length=50)
+
+
 class TarefaInput(BaseModel):
     frente_id: int
     titulo: str = Field(..., max_length=_TITULO_MAX)
@@ -82,6 +90,29 @@ def contar_textos():
 @router.get("/frentes")
 def listar_frentes():
     return resolver.listar_frentes()
+
+
+@router.post("/frentes")
+def criar_frente(corpo: FrenteInput):
+    return _executar(resolver.criar_frente, corpo.nome)
+
+
+# antes de "/frentes/{frente_id}" para "ordem" não ser lido como id
+@router.put("/frentes/ordem")
+def reordenar_frentes(corpo: OrdemFrentesInput):
+    return _executar(resolver.reordenar_frentes, corpo.ids)
+
+
+@router.patch("/frentes/{frente_id}")
+def renomear_frente(frente_id: int, corpo: FrenteInput):
+    return _executar(resolver.renomear_frente, frente_id, corpo.nome)
+
+
+@router.delete("/frentes/{frente_id}", status_code=204)
+def apagar_frente(frente_id: int):
+    """Soft delete. Frente com tarefa aberta: 409 com a mensagem para o chefe mover as tarefas antes."""
+    _executar(resolver.apagar_frente, frente_id)
+    return Response(status_code=204)
 
 
 @router.get("/frentes/{frente_id}/tarefas")

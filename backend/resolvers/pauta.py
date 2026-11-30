@@ -13,6 +13,7 @@ import unicodedata
 from datetime import date
 
 from utils.query_executor import executar_query
+from utils.transacao import em_transacao
 
 # Os textos originais vêm junto da tarefa, mas com teto: uma tarefa pode juntar dezenas de textos longos.
 _TEXTOS_POR_TAREFA = 20
@@ -57,6 +58,82 @@ def _garantir_frente(frente_id: int) -> None:
     rows = executar_query("frentes:buscar_por_id", params=(frente_id,))
     if not rows or not rows[0]["ativa"]:
         raise LookupError(f"Frente {frente_id} não encontrada.")
+
+
+def frente_ativa(frente_id: int) -> bool:
+    rows = executar_query("frentes:buscar_por_id", params=(frente_id,))
+    return bool(rows and rows[0]["ativa"])
+
+
+# Editar frentes (produto de teste, docs/produto-comercial.md). Tudo em transação com as ativas travadas: as regras
+# "nome único" e "pelo menos uma ativa" são checadas e gravadas juntas.
+_FRENTE_NOME_MAX = 40
+
+
+def _nome_de_frente(nome: str | None, ativas: list[dict], ignorar_id: int | None = None) -> str:
+    """Nome limpo e livre. Compara com `normalizar` (sem maiúscula, acento ou pontuação) e não só sem maiúscula:
+    é assim que a frente vinda do LLM é casada (pauta_organizar), e "Saúde" e "saude" ativas ao mesmo tempo
+    fariam o nome do LLM cair numa delas por sorte."""
+    nome = _limpo(nome, "O nome da frente")
+    if not normalizar(nome):
+        raise ValueError("O nome da frente precisa ter pelo menos uma letra ou número.")
+    if len(nome) > _FRENTE_NOME_MAX:
+        raise ValueError(f"O nome da frente pode ter no máximo {_FRENTE_NOME_MAX} caracteres.")
+    for f in ativas:
+        if f["id"] != ignorar_id and normalizar(f["nome"]) == normalizar(nome):
+            raise ConflitoDeEstado(f"Já existe uma frente chamada “{f['nome']}”.")
+    return nome
+
+
+def _ativa_travada(ativas: list[dict], frente_id: int) -> dict:
+    frente = next((f for f in ativas if f["id"] == frente_id), None)
+    if frente is None:
+        raise LookupError(f"Frente {frente_id} não encontrada.")
+    return frente
+
+
+def criar_frente(nome: str) -> dict:
+    """Entra no fim da lista. Sem LLM: a Pauta passa a ver a frente nova na próxima rodada (o prompt lê as ativas)."""
+    with em_transacao() as q:
+        nome = _nome_de_frente(nome, q("frentes:listar_ativas_para_editar"))
+        return q("frentes:inserir", (nome,))[0]
+
+
+def renomear_frente(frente_id: int, nome: str) -> dict:
+    with em_transacao() as q:
+        ativas = q("frentes:listar_ativas_para_editar")
+        _ativa_travada(ativas, frente_id)
+        return q("frentes:renomear", (_nome_de_frente(nome, ativas, ignorar_id=frente_id), frente_id))[0]
+
+
+def reordenar_frentes(ids: list[int]) -> list[dict]:
+    """`ids` é a lista inteira das ativas na ordem nova. Lista parcial ou com sobra é recusada: reordenar "só
+    algumas" deixaria duas com a mesma posição e a ordem viraria a do id, sem o chefe ter pedido."""
+    with em_transacao() as q:
+        ativas = q("frentes:listar_ativas_para_editar")
+        if len(ids) != len(set(ids)) or set(ids) != {f["id"] for f in ativas}:
+            raise ValueError("Mande todas as frentes ativas, cada uma uma vez, na ordem nova.")
+        for posicao, frente_id in enumerate(ids, start=1):
+            q("frentes:definir_ordem", (posicao, frente_id))
+    return listar_frentes()
+
+
+def apagar_frente(frente_id: int) -> None:
+    """Soft delete (`ativa = false`): tarefas fechadas continuam apontando para ela. Com tarefa ABERTA não apaga:
+    a tarefa sumiria da vista sem o chefe decidir para onde ela vai."""
+    with em_transacao() as q:
+        ativas = q("frentes:listar_ativas_para_editar")
+        frente = _ativa_travada(ativas, frente_id)
+        if len(ativas) <= 1:
+            raise ConflitoDeEstado("Precisa ficar pelo menos uma frente. Crie outra antes de apagar esta.")
+        abertas = q("frentes:contar_tarefas_abertas", (frente_id,))[0]["total"]
+        if abertas:
+            plural = "tarefa aberta" if abertas == 1 else "tarefas abertas"
+            raise ConflitoDeEstado(
+                f"A frente “{frente['nome']}” ainda tem {abertas} {plural}. Mova para outra frente "
+                "(ou conclua) antes de apagar."
+            )
+        q("frentes:desativar", (frente_id,))
 
 
 # ---------------------------------------------------------------------------- tarefas
@@ -129,6 +206,9 @@ def mudar_status_tarefa(tarefa_id: int, status: str) -> dict:
     tarefa = _buscar_tarefa(tarefa_id)
     if tarefa["status"] == status:
         raise ConflitoDeEstado(f"A tarefa já está '{status}'.")
+    if status == "aberta" and not frente_ativa(tarefa["frente_id"]):
+        # reabrir numa frente apagada criaria tarefa aberta invisível (o painel só lista as frentes ativas)
+        raise ConflitoDeEstado("A frente desta tarefa foi apagada. Mova a tarefa para outra frente antes de reabrir.")
     executar_query("tarefas:mudar_status", returning=True, params={"status": status, "id": tarefa_id})
     return obter_tarefa(tarefa_id)
 

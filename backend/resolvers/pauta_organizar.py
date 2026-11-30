@@ -240,8 +240,25 @@ def pergunta_atual() -> dict | None:
         return None
     p = rows[0]
     p["texto_original"] = regras.mascarar_segredos(p["texto_original"])
-    p["opcoes"] = [{"indice": i, "rotulo": o["rotulo"]} for i, o in enumerate(p["opcoes"])]
+    p["opcoes"] = _opcoes_visiveis(p["opcoes"])
     return p
+
+
+def _opcoes_visiveis(opcoes: list[dict]) -> list[dict]:
+    """As frentes podem ter mudado depois que a pergunta nasceu (o chefe edita frentes). Opção de tarefa nova numa
+    frente apagada some (o `indice` continua o original, então responder não se desalinha) e o rótulo "Tarefa nova
+    em X" sai com o nome atual da frente."""
+    nomes = {f["id"]: f["nome"] for f in executar_query("frentes:listar_ativas")}
+    visiveis = []
+    for i, o in enumerate(opcoes):
+        rotulo, acao = o["rotulo"], o["acao"]
+        if acao["tipo"] == "nova":
+            if acao["frente_id"] not in nomes:
+                continue
+            if rotulo.startswith("Tarefa nova em "):
+                rotulo = f"Tarefa nova em {nomes[acao['frente_id']]}"
+        visiveis.append({"indice": i, "rotulo": rotulo})
+    return visiveis
 
 
 def responder(pergunta_id: int, opcao: int) -> dict:
@@ -263,6 +280,8 @@ def responder(pergunta_id: int, opcao: int) -> dict:
                 raise LookupError("A tarefa dessa opção não existe mais.")
             tarefa_id = acao["tarefa_id"]
         else:
+            if not base.frente_ativa(acao["frente_id"]):
+                raise base.ConflitoDeEstado("A frente dessa opção foi apagada. Escolha outra opção.")
             tarefa_id = _criar_tarefa(q, acao["frente_id"], {**proposta, "titulo": acao["titulo"]})
         _encaixar(q, p["anotacao_id"], tarefa_id, proposta, aprender_termos=acao["tipo"] == "existente")
         q("perguntas:marcar_respondida", (opcao, pergunta_id))

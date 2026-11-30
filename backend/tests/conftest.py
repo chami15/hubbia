@@ -39,7 +39,8 @@ _TABELAS = [
     "atividades_fisicas", "refeicoes", "ficha_treino_dias", "ficha_treino_exercicios",
     "planos_dieta", "relatorios_saude",
     "projetos", "cards",
-    # Pauta. `frentes` fica de fora de propósito: as três fixas nascem na migration 015 e são parte do modelo
+    # Pauta. `frentes` fica de fora da lista: as três iniciais nascem na migration 015 e são parte do modelo. Como
+    # desde a 024 o chefe edita frentes, `limpar_tabelas` as recria (ids 1, 2, 3) em vez de truncar e deixar vazio
     "tarefas", "anotacoes", "checklist_itens", "perguntas", "contexto_topicos", "sugestoes", "revisoes", "revisao_itens",
     # Safra. `safra_config` também: o resolver recria a linha com os padrões na primeira leitura
     "safra_caixinhas", "safra_compromissos", "safra_cartoes", "safra_objetivos", "safra_config",
@@ -81,6 +82,8 @@ def limpar_tabelas():
 
     with Database() as conn:
         conn.execute(f"TRUNCATE {', '.join(_TABELAS)} RESTART IDENTITY CASCADE")
+        conn.execute("TRUNCATE frentes RESTART IDENTITY CASCADE")
+        conn.execute("INSERT INTO frentes (nome, ordem) VALUES ('trabalho', 1), ('faculdade', 2), ('pessoal', 3)")
         conn.commit()
     yield
 

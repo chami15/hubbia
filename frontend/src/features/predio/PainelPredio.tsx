@@ -3,6 +3,7 @@ import { RetratoAgente } from '../agentes/RetratoAgente'
 import { AGENTES, agentePorId, corCss, ehConceito, type AgenteId } from './agentes'
 import { ANDARES, andarPorId } from './andares'
 import { agenteLigado, type Ligados } from './ativos'
+import { textoSemNinguemParaAdicionar } from './contrataSe'
 import type { Mundo, ResumoAgente } from './mundo'
 
 // Gerência do prédio: quem está em cada sala (abrir, dispensar) e o catálogo de quem pode entrar. Abre pela
@@ -136,16 +137,19 @@ export function PainelPredio({ mundo, ligados, vaga, aoAbrir, aoFechar }: Props)
           )}
 
           <Secao titulo={vaga !== undefined ? 'quem fica nesta vaga?' : 'adicionar agente'}>
-            <p style={{ margin: '0 0 4px', fontSize: 12, color: 'var(--ink-dim)', lineHeight: 1.5 }}>
-              A sala é construída {vaga !== undefined ? 'nesta vaga' : `na próxima vaga livre do ${andarVisivel.nome.toLowerCase()}`} e o agente chega pelo
-              elevador. Para outro andar, troque de andar pelo elevador antes.
-            </p>
+            {/* no produto sem ninguém para contratar, explicar a obra contradiz o "em breve": fica só ele */}
+            {(ligados === null || disponiveis.length > 0) && (
+              <p style={{ margin: '0 0 4px', fontSize: 12, color: 'var(--ink-dim)', lineHeight: 1.5 }}>
+                A sala é construída {vaga !== undefined ? 'nesta vaga' : `na próxima vaga livre do ${andarVisivel.nome.toLowerCase()}`} e o agente chega pelo
+                elevador. Para outro andar, troque de andar pelo elevador antes.
+              </p>
+            )}
             {!temEspaco && (
               <p style={{ margin: 0, fontSize: 12, color: 'var(--official)' }}>
                 O {andarVisivel.nome.toLowerCase()} está cheio ({andarVisivel.maxVagas} salas). Dispense alguém ou use outro andar.
               </p>
             )}
-            {disponiveis.length === 0 && <p style={{ margin: 0, fontSize: 12, color: 'var(--ink-dim)' }}>Todos os agentes do catálogo já estão no prédio.</p>}
+            {disponiveis.length === 0 && <p style={{ margin: 0, fontSize: 12, color: 'var(--ink-dim)' }}>{textoSemNinguemParaAdicionar(ligados)}</p>}
             {disponiveis.map((a) => (
               <Linha key={a.id} cor={corCss(a.cor)}>
                 <RetratoAgente agente={a} tamanho={36} anel={2} />

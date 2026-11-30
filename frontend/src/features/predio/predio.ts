@@ -18,6 +18,7 @@ import { FURNITURE, TILE, type Dir, type HeldItem, type Pose, type ScreenMode, t
 import { agentePorId, type AgenteId } from './agentes';
 import { SALAS, VAGA, anexoDe, type ModeloSala, type MovelModelo } from './salas';
 import { TERREO, type AndarDef } from './andares';
+import { VAGA_DE_SEMPRE, desenharContrataSe, type VagaDoPredio } from './contrataSe';
 
 export const ROWS = 26;
 export const H = ROWS * TILE;
@@ -50,6 +51,8 @@ export interface Area {
   /** Índice da vaga (salas de agente e vagas livres). */
   vaga?: number;
   livre?: boolean;
+  /** Vaga livre do modo produto: "vaga para contratar" (faixa CONTRATA-SE no lugar do "+"; ver contrataSe.ts). */
+  contratando?: boolean;
   /** Texto da placa. */
   placa?: string;
   /** Parte do núcleo do andar (hall do elevador ou copa), em vez de sala de agente. */
@@ -137,6 +140,7 @@ export function posicaoDaVaga(i: number, andar: AndarDef = TERREO): { x0: number
  */
 export function montarPredio(
   vagas: readonly (AgenteId | null)[], def: AndarDef = TERREO, ampliadas: Ampliacoes = {}, emObra: ReadonlySet<number> = new Set(),
+  vaga: VagaDoPredio = VAGA_DE_SEMPRE,
 ): Predio {
   const nCols = colunasDeSalas(vagas, def);
   const cols = CORE_W + nCols * SALA_W;
@@ -165,7 +169,7 @@ export function montarPredio(
       }
     }
     if (dono) areas.push({ id: dono, x0, w: SALA_W, andar, modelo: SALAS[dono], porta: [6, 8], dono, vaga: i, placa: (agentePorId(dono)?.nome ?? dono).toLowerCase() });
-    else areas.push({ id: `vaga-${i}`, x0, w: SALA_W, andar, modelo: VAGA, porta: [6, 8], vaga: i, livre: true, placa: 'vaga' });
+    else areas.push({ id: `vaga-${i}`, x0, w: SALA_W, andar, modelo: vaga.modelo, porta: [6, 8], vaga: i, livre: true, placa: 'vaga', contratando: vaga.contratando || undefined });
   }
 
   const naParede: Movel[] = [];
@@ -534,6 +538,11 @@ export function desenharPredio(ctx: CanvasRenderingContext2D, p: Predio, e: Esta
         ctx.setLineDash([3, 2]);
         ctx.strokeRect(a.x0 * TILE + 3.5, an.piso * TILE + 2.5, a.w * TILE - 7, an.linhas * TILE - 5);
         ctx.setLineDash([]);
+      }
+      // modo produto: a faixa CONTRATA-SE ocupa o meio da sala no lugar do "+" (o contorno acima continua dizendo "clicável")
+      if (a.contratando) {
+        desenharContrataSe(ctx, a.x0 * TILE, an.piso * TILE, a.w * TILE, an.linhas * TILE);
+        continue;
       }
       // "+" pulsando no meio da vaga: dá para clicar e escolher um agente.
       const cx = Math.round((a.x0 + a.w / 2) * TILE);

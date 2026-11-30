@@ -16,6 +16,7 @@
 // ampliação, se tinha) é desmontada quando ele embarca. Ele só sai do elevador lá quando a obra acabou.
 import { agentePorId, type AgenteId } from './agentes'
 import { ANDARES, andarPorId, type AndarDef, type AndarId } from './andares'
+import type { VagaDoPredio } from './contrataSe'
 import { DESMONTE_MS, OBRA_MS, montarPredio, vagaDaAmpliacao, vizinhasPossiveis, type Ampliacoes, type Obra, type Predio } from './predio'
 import { SALAS } from './salas'
 import {
@@ -50,6 +51,8 @@ export interface Edificio {
   status: (id: AgenteId) => Status
   /** Remonta o prédio de um andar (o mundo redesenha); avisado quando as vagas dele mudam. */
   aoRemontar?: (andar: AndarId) => void
+  /** Como a sala vaga é desenhada (a de sempre, ou "vaga para contratar" no modo produto). */
+  vaga?: VagaDoPredio
   /** Instante do último passo: quem vai embora é avisado de dentro do passo da simulação, que não repassa o tempo. */
   t: number
 }
@@ -79,13 +82,14 @@ export function criarEdificio(
     status: (id: AgenteId) => Status
     andares?: readonly AndarDef[]
     ampliadas?: AmpliacoesPorAndar
+    vaga?: VagaDoPredio
   },
 ): Edificio {
-  const ed: Edificio = { andares: new Map(), emViagem: [], aoMudarVagas: o.aoMudarVagas, status: o.status, t: agora }
+  const ed: Edificio = { andares: new Map(), emViagem: [], aoMudarVagas: o.aoMudarVagas, status: o.status, t: agora, vaga: o.vaga }
   for (const def of o.andares ?? ANDARES) {
     const vs = [...(vagas[def.id] ?? vagasVazias(def))]
     const ampliadas = { ...(o.ampliadas?.[def.id] ?? {}) }
-    const predio = montarPredio(vs, def, ampliadas)
+    const predio = montarPredio(vs, def, ampliadas, undefined, o.vaga)
     const andar: AndarVivo = { def, vagas: vs, predio, sim: criarSimulacao(predio, (id) => aoSair(ed, id)), obras: new Map(), ampliadas }
     andar.sim.aoViajar = (a, t) => aoEmbarcar(ed, andar, a, t)
     ed.andares.set(def.id, andar)
@@ -134,7 +138,7 @@ function avisar(ed: Edificio): void {
 function remontar(ed: Edificio, an: AndarVivo): void {
   // ampliação em obra (montando ou desmontando) fica sem lugares: ninguém senta em móvel que está caindo ou sumindo
   const emObra = new Set([...an.obras.keys()].filter((k) => an.ampliadas[k] !== undefined))
-  an.predio = montarPredio(an.vagas, an.def, an.ampliadas, emObra)
+  an.predio = montarPredio(an.vagas, an.def, an.ampliadas, emObra, ed.vaga)
   an.sim.predio = an.predio
   ed.aoRemontar?.(an.def.id)
 }

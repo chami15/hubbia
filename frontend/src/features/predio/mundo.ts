@@ -28,6 +28,7 @@ import {
   areasOcupadas, definirHoraDoMundo, definirHumores, definirParado, definirTracos, figuras, iconeDe, pensar, portaDoElevador, visivel,
   type AgenteVivo, type Status,
 } from './sim'
+import type { VagaDoPredio } from './contrataSe'
 
 export type { AmpliacoesPorAndar, ResumoAgente, Vagas, VagasPorAndar } from './edificio'
 
@@ -44,6 +45,8 @@ export interface OpcoesMundo {
   aoAtalhoAgente?: (id: AgenteId) => void
   /** Avisado sempre que as vagas (ou as ampliações) mudam (para salvar). */
   aoMudarVagas: (vagas: VagasPorAndar, ampliadas: AmpliacoesPorAndar) => void
+  /** Sala vaga: a de sempre (padrão) ou "vaga para contratar" no modo produto (`vagaDoPredio` em contrataSe.ts). */
+  vaga?: VagaDoPredio
 }
 
 /** Um andar para o painel do elevador. */
@@ -133,7 +136,7 @@ export function criarMundo(hospedeiro: HTMLElement, opcoes: OpcoesMundo): Mundo 
   document.addEventListener('visibilitychange', aoMudarVisibilidade)
 
   const statusDe = (id: AgenteId) => statusDesejado.get(id) ?? STATUS_PADRAO
-  const ed = criarEdificio(opcoes.vagas, 0, { aoMudarVagas: opcoes.aoMudarVagas, status: statusDe, ampliadas: opcoes.ampliadas })
+  const ed = criarEdificio(opcoes.vagas, 0, { aoMudarVagas: opcoes.aoMudarVagas, status: statusDe, ampliadas: opcoes.ampliadas, vaga: opcoes.vaga })
   let visivelId: AndarId = ANDARES[0].id
   // o andar visível; `predio` e `sim` são atalhos para ele (o resto do arquivo desenha só este)
   const atual = (): AndarVivo => ed.andares.get(visivelId) as AndarVivo

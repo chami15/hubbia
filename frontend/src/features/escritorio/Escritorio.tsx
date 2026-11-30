@@ -8,6 +8,7 @@ import { IndicadorDeAndar, PainelElevador, PortasDoElevador } from '../predio/El
 import { useElevador } from '../predio/useElevador'
 import { statusNoPredio } from '../predio/status'
 import { idLigado, type Ligados } from '../predio/ativos'
+import { vagaDoPredio } from '../predio/contrataSe'
 import { useLigados } from '../../hooks/useLigados'
 import { PainelDoAgente } from '../agentes/PainelDoAgente'
 import { PainelMensagens } from '../agentes/PainelMensagens'
@@ -121,6 +122,8 @@ export function Escritorio() {
         setElevadorAberto(true)
       },
       aoMudarVagas: (vagas, ampliadas) => salvarVagas(vagas, ampliadas, lig),
+      // modo produto: a sala vaga vira "vaga para contratar" (faixa CONTRATA-SE); no hubbia completo, a de sempre
+      vaga: vagaDoPredio(lig),
     })
     setMundo(m)
     return () => m.destruir()

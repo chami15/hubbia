@@ -150,6 +150,22 @@ export const VAGA: ModeloSala = {
   lugares: [],
 };
 
+/**
+ * A mesma vaga no modo produto (decisão do chefe, 2026-11-30): "vaga para contratar". Piso, parede e placa da VAGA de
+ * sempre, mais uma mesa vazia com cadeira e o computador desligado (a tela de `extra: 'tela'` sem dono fica 'off'). A
+ * faixa CONTRATA-SE em diagonal não é móvel: é desenhada por cima da sala (`contrataSe.ts`).
+ * A mesa fica no canto de cima à esquerda, onde a faixa (que sobe da esquerda para a direita) não passa, e longe das
+ * colunas da porta (6–7): a vaga é fechada hoje, mas o modelo tem de valer se um dia ela abrir.
+ */
+export const VAGA_CONTRATANDO: ModeloSala = {
+  ...VAGA,
+  chao: [
+    m('desk', 2, 1, { variant: 'white', seed: 12, extra: 'tela' }),
+    m('office_chair', 2, 2, { variant: 'gray', dx: TILE / 2 }),
+    ...VAGA.chao,
+  ],
+};
+
 // ------------------------------------------------------------------ salas dos agentes
 
 const cifra = mesa(5, 1, 'green', 'dark');

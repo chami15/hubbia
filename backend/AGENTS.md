@@ -54,7 +54,7 @@ Regras que valem sempre:
 ## Agente novo: o que tocar (esquecer um destes dá 404 ou agente invisível)
 
 `db/migrations/NNN_<dominio>.sql` · `sql/<entidade>.sql` · `agents/<dominio>/` · `resolvers/<dominio>.py` · `routers/<dominio>.py` ·
-`main.py` (`app.include_router`) · `scripts/seed.py` (entrada em `AGENTES`: nome, especialidade, `avatar_config` com cor, `mesa`, `extroversao`) ·
+`main.py` (`_ROUTERS_DE_AGENTE`, montado só se o agente estiver em `AGENTES_ATIVOS`) · `utils/agentes_ativos.py::AGENTES_CONHECIDOS` (fora dela, `AGENTES_ATIVOS` com o agente novo não deixa o backend subir) · `scripts/seed.py` (entrada em `AGENTES`: nome, especialidade, `avatar_config` com cor, `mesa`, `extroversao`) ·
 `resolvers/interacao.py::_HANDLERS_TRABALHO` se ele tiver proatividade (`checar`/`descrever`/`executar`/`custa_llm`; `custa_llm=False` só se **nunca** chama LLM; `executar` devolvendo `None` trabalha sem mandar mensagem ao chefe) ·
 `tests/test_<dominio>.py` · **`tests/conftest.py::_TABELAS`** (tabela nova fora dessa lista não é limpa entre testes e um teste contamina outro).
 A `especialidade` é a chave que o frontend usa para ligar o agente do banco ao personagem (`frontend/src/features/predio/agentes.ts`): combine o valor dos dois lados.
@@ -65,6 +65,7 @@ A `especialidade` é a chave que o frontend usa para ligar o agente do banco ao 
 - Helpers em `tests/helpers.py`: `resultado_agente(...)` (mocka a função do agente inteira), `resultado_llm(...)` (mocka o modelo, deixa `_extrair_resultado` rodar), `registrar_gasto(...)`.
 - Guardrail se prova com evidência: mock com `call_count` afirmando que a chamada cara **não** aconteceu.
 - Cubra o caminho de erro (nada pela metade no banco) e a camada HTTP com `TestClient` (status certo: 404 vs 409 vs 422).
+- Frentes da Pauta não estão em `_TABELAS`: `limpar_tabelas` as recria (ids 1, 2, 3) a cada teste, porque desde a migration 024 elas mudam.
 - Motriz é o único que não pode chamar LLM; `test_motriz_nao_gasta_llm` protege isso. Não quebre.
 - Antes de dar por pronto: `python -m scripts.migrate && python -m scripts.seed` do zero + `pytest`.
 

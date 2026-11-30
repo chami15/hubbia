@@ -1,14 +1,19 @@
-// Nível 1: as três frentes (cartões com ícone pixel) e a porta para "clarear a vista".
+// Nível 1: as frentes (cartões com ícone pixel), a porta para "clarear a vista" e o "editar frentes".
+import { useState } from 'react'
 import { useFrentes } from '../../hooks/usePauta'
+import { EditarFrentes } from './EditarFrentes'
+import type { Avisar } from './PainelPauta'
 import { nomeDaFrente, prazoEmPalavras } from './logica'
 import { Botao, Caixa, Icone, Rotulo } from './pixel'
 import { FONTE, iconeDaFrente } from './estilos'
 
 const COR_PRAZO = { vencido: 'var(--danger)', perto: 'var(--pauta)', normal: 'var(--ink-dim)' } as const
 
-export function Frentes({ aoAbrir, aoClarear }: { aoAbrir: (frenteId: number) => void; aoClarear: () => void }) {
+export function Frentes({ aoAbrir, aoClarear, avisar }: { aoAbrir: (frenteId: number) => void; aoClarear: () => void; avisar: Avisar }) {
   const { data: frentes, isLoading } = useFrentes()
+  const [editando, setEditando] = useState(false)
   if (isLoading) return <Rotulo>carregando…</Rotulo>
+  if (editando && frentes) return <EditarFrentes frentes={frentes} avisar={avisar} aoFechar={() => setEditando(false)} />
   const hoje = new Date()
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
@@ -28,9 +33,12 @@ export function Frentes({ aoAbrir, aoClarear }: { aoAbrir: (frenteId: number) =>
           )
         })}
       </div>
-      <div>
+      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
         <Botao onClick={aoClarear} titulo="Foco, o que pode esperar e o que talvez nem valha">
           <Icone nome="estrela" escala={1.5} /> clarear a vista
+        </Botao>
+        <Botao onClick={() => setEditando(true)} cor="var(--ink-dim)" titulo="Criar, renomear, reordenar ou apagar frentes">
+          editar frentes
         </Botao>
       </div>
     </div>

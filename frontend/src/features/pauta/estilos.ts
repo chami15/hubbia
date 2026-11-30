@@ -18,7 +18,8 @@ export function degraus(s: number): string {
 
 /** O ícone de cada frente; frente nova (criada depois) usa o post-it. */
 export function iconeDaFrente(nome: string): 'trabalho' | 'faculdade' | 'pessoal' | 'postit' {
-  return nome === 'trabalho' || nome === 'faculdade' || nome === 'pessoal' ? nome : 'postit'
+  const n = nome.toLowerCase() // renomear "trabalho" para "Trabalho" não pode trocar o ícone
+  return n === 'trabalho' || n === 'faculdade' || n === 'pessoal' ? n : 'postit'
 }
 
 export const CAMPO: CSSProperties = {

@@ -7,6 +7,18 @@ import type {
 
 export const listarFrentes = async (): Promise<Frente[]> => (await api.get<Frente[]>('/pauta/frentes')).data
 
+// editar frentes: tudo sem LLM. Apagar é soft delete no backend; com tarefa aberta volta 409 com a frase para o chefe
+export const criarFrente = async (nome: string) => (await api.post('/pauta/frentes', { nome })).data
+
+export const renomearFrente = async (id: number, nome: string) => (await api.patch(`/pauta/frentes/${id}`, { nome })).data
+
+export const reordenarFrentes = async (ids: number[]): Promise<Frente[]> =>
+  (await api.put<Frente[]>('/pauta/frentes/ordem', { ids })).data
+
+export const apagarFrente = async (id: number): Promise<void> => {
+  await api.delete(`/pauta/frentes/${id}`)
+}
+
 export const listarTarefas = async (frenteId: number, ocultas: boolean): Promise<TarefaResumo[]> =>
   (await api.get<TarefaResumo[]>(`/pauta/frentes/${frenteId}/tarefas`, { params: { ocultas } })).data
 

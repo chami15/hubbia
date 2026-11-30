@@ -58,3 +58,9 @@ export const useResolverSugestao = () =>
 export const useClarear = () => useMutacaoPauta(apiPauta.clarear)
 export const useResolverItemRevisao = () =>
   useMutacaoPauta(({ id, aceitar }: { id: number; aceitar: boolean }) => apiPauta.resolverItemRevisao(id, aceitar))
+export const useCriarFrente = () => useMutacaoPauta(apiPauta.criarFrente)
+export const useRenomearFrente = () => useMutacaoPauta(({ id, nome }: { id: number; nome: string }) => apiPauta.renomearFrente(id, nome))
+export const useReordenarFrentes = () => useMutacaoPauta(apiPauta.reordenarFrentes)
+export const useApagarFrente = () => useMutacaoPauta(apiPauta.apagarFrente)
+export const useMoverTarefa = () =>
+  useMutacaoPauta(({ id, frenteId }: { id: number; frenteId: number }) => apiPauta.atualizarTarefa(id, { frente_id: frenteId }))

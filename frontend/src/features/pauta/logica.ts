@@ -59,3 +59,45 @@ export function resumoDaRodada(r: { organizados: number; perguntas: number; dupl
   if (r.contexto?.tarefas) partes.push(`contexto de ${r.contexto.tarefas} tarefa${r.contexto.tarefas > 1 ? 's' : ''}`)
   return partes.length ? partes.join(' · ') : 'Nada novo para organizar.'
 }
+
+// ------------------------------------------------------------------------------------------- editar frentes
+// O backend é quem manda (nome único, 409 com tarefa aberta, pelo menos uma); isto só evita mandar o que com certeza
+// volta recusado e dá a frase na hora. A comparação é a mesma do backend (`normalizar`): sem maiúscula, acento ou
+// pontuação, porque é assim que o nome que o LLM devolve é casado com a frente.
+export const FRENTE_NOME_MAX = 40
+
+export function normalizarNome(nome: string): string {
+  return nome
+    .normalize('NFKD')
+    .replace(/[̀-ͯ]/g, '')
+    .toLowerCase()
+    .replace(/[\W_]+/g, ' ')
+    .trim()
+}
+
+/** Frase do problema com o nome, ou `null` se dá para mandar. `ignorarId`: a própria frente, ao renomear. */
+export function problemaNoNomeDaFrente(nome: string, frentes: { id: number; nome: string }[], ignorarId?: number): string | null {
+  const limpo = nome.trim()
+  if (!limpo) return 'O nome da frente não pode ficar vazio.'
+  if (!normalizarNome(limpo)) return 'O nome da frente precisa ter pelo menos uma letra ou número.'
+  if (limpo.length > FRENTE_NOME_MAX) return `O nome da frente pode ter no máximo ${FRENTE_NOME_MAX} caracteres.`
+  const igual = frentes.find((f) => f.id !== ignorarId && normalizarNome(f.nome) === normalizarNome(limpo))
+  return igual ? `Já existe uma frente chamada “${igual.nome}”.` : null
+}
+
+/** A ordem nova (lista inteira de ids, como o backend pede) ao subir (-1) ou descer (+1) uma frente; `null` na ponta. */
+export function moverFrente(ids: number[], id: number, delta: -1 | 1): number[] | null {
+  const i = ids.indexOf(id)
+  const j = i + delta
+  if (i < 0 || j < 0 || j >= ids.length) return null
+  const nova = [...ids]
+  ;[nova[i], nova[j]] = [nova[j], nova[i]]
+  return nova
+}
+
+/** Pode tentar apagar? A trava de verdade é o 409 do backend; isto deixa o botão desligado com o porquê no título. */
+export function motivoParaNaoApagar(frente: { abertas: number }, totalDeFrentes: number): string | null {
+  if (totalDeFrentes <= 1) return 'Precisa ficar pelo menos uma frente.'
+  if (frente.abertas > 0) return `Tem ${frente.abertas} tarefa${frente.abertas > 1 ? 's abertas' : ' aberta'}: mova antes de apagar.`
+  return null
+}

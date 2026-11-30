@@ -57,11 +57,13 @@ export function PainelPauta() {
         </nav>
       )}
 
-      {nivel.tipo === 'frentes' && <Frentes aoAbrir={(frenteId) => setNivel({ tipo: 'frente', frenteId })} aoClarear={() => setNivel({ tipo: 'revisao' })} />}
+      {nivel.tipo === 'frentes' && <Frentes aoAbrir={(frenteId) => setNivel({ tipo: 'frente', frenteId })} aoClarear={() => setNivel({ tipo: 'revisao' })} avisar={avisar} />}
       {nivel.tipo === 'frente' && frenteAtual && (
         <ListaTarefas frente={frenteAtual} aoAbrir={(tarefaId) => setNivel({ tipo: 'tarefa', frenteId: nivel.frenteId, tarefaId })} avisar={avisar} />
       )}
-      {nivel.tipo === 'tarefa' && <DetalheTarefa tarefaId={nivel.tarefaId} avisar={avisar} />}
+      {nivel.tipo === 'tarefa' && (
+        <DetalheTarefa tarefaId={nivel.tarefaId} avisar={avisar} aoMover={(frenteId) => setNivel({ ...nivel, frenteId })} />
+      )}
       {nivel.tipo === 'revisao' && (
         <RevisaoGeral
           avisar={avisar}

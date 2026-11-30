@@ -2,23 +2,24 @@
 import { useState } from 'react'
 import { mensagemDeErro } from '../../api/client'
 import {
-  useAdicionarItem, useAtualizarContexto, useMarcarItem, useMudarStatus, useOcultar, useRemoverItem, useResolverSugestao, useSugerir, useTarefa,
+  useAdicionarItem, useAtualizarContexto, useFrentes, useMarcarItem, useMoverTarefa, useMudarStatus, useOcultar, useRemoverItem, useResolverSugestao, useSugerir, useTarefa,
 } from '../../hooks/usePauta'
 import type { Sugestao, Tarefa } from '../../types/pauta'
 import type { Avisar } from './PainelPauta'
-import { blocos, prazoEmPalavras } from './logica'
+import { blocos, nomeDaFrente, prazoEmPalavras } from './logica'
 import { Barra, Botao, Caixa, Icone, Marcar, Rotulo } from './pixel'
 import { CAMPO, FONTE, PAPEL, TINTA_PAPEL, degraus } from './estilos'
 
 const COR_PRAZO = { vencido: 'var(--danger)', perto: 'var(--pauta)', normal: 'var(--ink-dim)' } as const
 
-export function DetalheTarefa({ tarefaId, avisar }: { tarefaId: number; avisar: Avisar }) {
+export function DetalheTarefa({ tarefaId, avisar, aoMover }: { tarefaId: number; avisar: Avisar; aoMover?: (frenteId: number) => void }) {
   const { data: t, isLoading, error } = useTarefa(tarefaId)
   if (isLoading) return <Rotulo>carregando…</Rotulo>
   if (error || !t) return <div style={{ color: 'var(--danger)', fontSize: 14 }}>{mensagemDeErro(error)}</div>
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
       <Cabecalho t={t} avisar={avisar} />
+      <MoverDeFrente t={t} avisar={avisar} aoMover={aoMover} />
       <SugestaoDaPauta t={t} avisar={avisar} />
       <Checklist t={t} avisar={avisar} />
       <OQueJaSeSabe t={t} avisar={avisar} />
@@ -78,6 +79,45 @@ function Cabecalho({ t, avisar }: { t: Tarefa; avisar: Avisar }) {
         )}
       </div>
     </div>
+  )
+}
+
+/** Mudar a tarefa de frente. É o que libera apagar uma frente que ainda tem tarefa aberta (o backend responde 409 e
+ *  pede para mover antes) e o que deixa reabrir uma tarefa fechada cuja frente foi apagada. */
+function MoverDeFrente({ t, avisar, aoMover }: { t: Tarefa; avisar: Avisar; aoMover?: (frenteId: number) => void }) {
+  const { data: frentes } = useFrentes()
+  const mover = useMoverTarefa()
+  const outras = frentes?.filter((f) => f.id !== t.frente_id) ?? []
+  if (outras.length === 0) return null
+  return (
+    <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, color: 'var(--ink-dim)' }}>
+      frente: <strong style={{ color: 'var(--ink)' }}>{nomeDaFrente(t.frente)}</strong>
+      <select
+        aria-label="mover para outra frente"
+        value=""
+        disabled={mover.isPending}
+        onChange={(e) => {
+          const destino = Number(e.target.value)
+          if (!destino) return
+          mover.mutate(
+            { id: t.id, frenteId: destino },
+            {
+              onSuccess: (nova) => {
+                avisar(`Tarefa movida para “${nomeDaFrente(nova.frente)}”.`)
+                aoMover?.(destino)
+              },
+              onError: (err) => avisar(mensagemDeErro(err), true),
+            },
+          )
+        }}
+        style={{ ...CAMPO, width: 'auto', padding: '3px 6px', fontSize: 13 }}
+      >
+        <option value="">mover para…</option>
+        {outras.map((f) => (
+          <option key={f.id} value={f.id}>{nomeDaFrente(f.nome)}</option>
+        ))}
+      </select>
+    </label>
   )
 }
 

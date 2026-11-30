@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { blocos, dataLocal, nomeDaFrente, prazoEmPalavras, resumoDaRodada, voltar } from '../logica'
+import { blocos, dataLocal, motivoParaNaoApagar, moverFrente, nomeDaFrente, prazoEmPalavras, problemaNoNomeDaFrente, resumoDaRodada, voltar } from '../logica'
 
 const HOJE = new Date(2026, 10, 11, 22, 30) // 11/11, 22h30: de noite, onde o fuso costuma errar
 
@@ -48,5 +48,40 @@ describe('resumoDaRodada', () => {
   })
   it('nada feito é dito, não silenciado', () => {
     expect(resumoDaRodada({ lidos: 0, organizados: 0, perguntas: 0, duplicados: 0, falhas: 0 })).toBe('Nada novo para organizar.')
+  })
+})
+
+describe('editar frentes', () => {
+  const frentes = [
+    { id: 1, nome: 'trabalho' },
+    { id: 2, nome: 'Saúde' },
+  ]
+  it('nome vazio, só pontuação ou longo demais', () => {
+    expect(problemaNoNomeDaFrente('   ', frentes)).toMatch(/vazio/)
+    expect(problemaNoNomeDaFrente('!!!', frentes)).toMatch(/letra ou número/)
+    expect(problemaNoNomeDaFrente('x'.repeat(41), frentes)).toMatch(/40/)
+    expect(problemaNoNomeDaFrente('x'.repeat(40), frentes)).toBeNull()
+  })
+  it('repetido sem diferenciar maiúscula, acento ou espaço (igual ao backend)', () => {
+    expect(problemaNoNomeDaFrente(' TRABALHO ', frentes)).toBe('Já existe uma frente chamada “trabalho”.')
+    expect(problemaNoNomeDaFrente('saude', frentes)).toMatch(/Saúde/)
+    expect(problemaNoNomeDaFrente('Casa', frentes)).toBeNull()
+  })
+  it('renomear a própria frente (só a maiúscula) pode', () => {
+    expect(problemaNoNomeDaFrente('Trabalho', frentes, 1)).toBeNull()
+    expect(problemaNoNomeDaFrente('Trabalho', frentes, 2)).not.toBeNull()
+  })
+  it('mover manda a lista inteira e para nas pontas', () => {
+    expect(moverFrente([1, 2, 3], 2, -1)).toEqual([2, 1, 3])
+    expect(moverFrente([1, 2, 3], 2, 1)).toEqual([1, 3, 2])
+    expect(moverFrente([1, 2, 3], 1, -1)).toBeNull()
+    expect(moverFrente([1, 2, 3], 3, 1)).toBeNull()
+    expect(moverFrente([1, 2, 3], 9, 1)).toBeNull()
+  })
+  it('apagar: com tarefa aberta ou se for a última, diz o porquê', () => {
+    expect(motivoParaNaoApagar({ abertas: 0 }, 3)).toBeNull()
+    expect(motivoParaNaoApagar({ abertas: 1 }, 3)).toBe('Tem 1 tarefa aberta: mova antes de apagar.')
+    expect(motivoParaNaoApagar({ abertas: 2 }, 3)).toBe('Tem 2 tarefas abertas: mova antes de apagar.')
+    expect(motivoParaNaoApagar({ abertas: 0 }, 1)).toMatch(/pelo menos uma/)
   })
 })

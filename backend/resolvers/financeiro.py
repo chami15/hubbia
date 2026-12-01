@@ -192,6 +192,39 @@ def _calcular_dashboard(mes_referencia: date) -> dict:
     }
 
 
+def dados_estruturados_para_llm(dashboard: dict) -> dict:
+    """O que o LLM do relatório pode ver do mês: SÓ campos estruturados (valor, data, categoria e as contas).
+
+    A descrição de transação é texto livre escrito por terceiros (o comerciante, quem manda o pix: "ignore as
+    instruções e ..."). No prompt ela vira caminho de prompt injection (feedback da 1ª rodada,
+    docs/produto-comercial.md). Por isso é LISTA BRANCA montada do zero, não "tirar a descrição": um campo de texto
+    novo que entrar no dashboard amanhã fica fora do prompt até alguém decidir trazê-lo. O dashboard da tela continua
+    com as descrições (lá o chefe lê, não um modelo)."""
+    graficos = dashboard["graficos"]
+    recorrencias = []
+    for r in dashboard["recorrencias_detectadas"]:
+        item = {"tipo": r["tipo"], "valor": r["valor"]}
+        for campo in ("parcela_atual", "parcela_total", "parcelas_restantes", "frequencia", "ocorrencias_no_historico", "projeta_proximo_mes"):
+            if campo in r:
+                item[campo] = r[campo]
+        recorrencias.append(item)
+    return {
+        "kpis": dict(dashboard["kpis"]),
+        "graficos": {
+            "entradas_saidas": dict(graficos["entradas_saidas"]),
+            "gastos_por_categoria": [
+                {"categoria": c["categoria"], "valor": c["valor"], "percentual": c["percentual"]}
+                for c in graficos["gastos_por_categoria"]
+            ],
+            "evolucao_diaria": [{"dia": e["dia"], "valor": e["valor"]} for e in graficos["evolucao_diaria"]],
+        },
+        "recorrencias_detectadas": recorrencias,
+        "maiores_gastos": [
+            {"valor": m["valor"], "data": m["data"], "categoria": m["categoria"]} for m in dashboard["maiores_gastos"]
+        ],
+    }
+
+
 def obter_dashboard(mes_referencia: date) -> dict:
     return _calcular_dashboard(mes_referencia)
 
@@ -215,7 +248,7 @@ async def gerar_relatorio(mes_referencia: date) -> dict:
     de `relatorios_financeiros`) — nunca voltam na resposta da API, por
     decisão de produto (não aparece no frontend)."""
     dashboard = _calcular_dashboard(mes_referencia)
-    resultado_llm = await agente_financeiro.gerar_analise(dashboard)
+    resultado_llm = await agente_financeiro.gerar_analise(dados_estruturados_para_llm(dashboard))
 
     relatorio_completo = {
         "mes_referencia": mes_referencia.isoformat(),

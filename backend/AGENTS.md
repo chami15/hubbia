@@ -50,6 +50,7 @@ Regras que valem sempre:
 - Valide o que o LLM devolveu: fórmula conhecida (`_corrigir_consistencia`), campo vago (`min_length=1` + checagem explícita), limite de tamanho truncado **em código**
   (`stack[:N]`), nunca só pedido no prompt.
 - Contexto limitado por `LIMIT N` na query; nada de histórico sem teto.
+- **Descrição de transação (texto de terceiros) nunca entra em prompt**: só valor, data e categoria, por lista branca (`financeiro.py::dados_estruturados_para_llm`). Se um dia a categorização usar LLM, a descrição entra delimitada e marcada como dado não confiável. Prova: `tests/test_prompt_injection.py`.
 
 ## Agente novo: o que tocar (esquecer um destes dá 404 ou agente invisível)
 

@@ -10,6 +10,7 @@ routers/<dominio>.py    HTTP fino: parse, chama o resolver, mapeia erro → stat
 resolvers/<dominio>.py  regra de negócio + guardrails. Levanta ValueError/RuntimeError com mensagem clara.
 agents/<dominio>/       só chamadas de LLM (agente.py), clientes externos e tools (padrão B).
 sql/<entidade>.sql      queries nomeadas: `--QUERY: nome`. Chamada: executar_query("arquivo:nome", params=(...)).
+                        Várias queries que precisam entrar juntas (tudo ou nada): `utils/transacao.py::em_transacao`.
 db/migrations/NNN_*.sql schema. Aditivas e imutáveis. `scripts/migrate.py` aplica em ordem.
 utils/                  infra compartilhada. Mudou aqui? Teste TODOS os agentes, não só o que motivou.
 ```
@@ -43,6 +44,8 @@ Regras que valem sempre:
 - **Nunca retry automático** (cada tentativa é token). Falhou → `RuntimeError` claro; quem decide tentar de novo é o chefe.
 - **Todo gasto vai para `tick_execucoes`** via `agents/_shared/execucoes.py::registrar_execucao` (e `cronometrar()` em volta do `ainvoke`). Esse registro
   **nunca pode derrubar o trabalho**: ele engole a própria exceção de propósito. O orçamento diário sai só dessa tabela. Domínio novo que esquece de registrar gasta invisível.
+- Erro da OpenAI que escapa (sem chave, o erro sai ao **criar** o modelo) vira 422 pelo tratador do `main.py`. Mas se o domínio grava estado
+  antes da chamada (a Pauta reserva textos), crie o modelo **dentro** do `try` que desfaz esse estado (`agents/pauta/agente.py::_chamar`).
 - Cheque o bloqueio determinístico **antes** de chamar (`_pendente_aberta`, trava semanal da Saúde, `_garantir_sem_card_ativo` do Norte).
 - Valide o que o LLM devolveu: fórmula conhecida (`_corrigir_consistencia`), campo vago (`min_length=1` + checagem explícita), limite de tamanho truncado **em código**
   (`stack[:N]`), nunca só pedido no prompt.
@@ -52,7 +55,7 @@ Regras que valem sempre:
 
 `db/migrations/NNN_<dominio>.sql` · `sql/<entidade>.sql` · `agents/<dominio>/` · `resolvers/<dominio>.py` · `routers/<dominio>.py` ·
 `main.py` (`app.include_router`) · `scripts/seed.py` (entrada em `AGENTES`: nome, especialidade, `avatar_config` com cor, `mesa`, `extroversao`) ·
-`resolvers/interacao.py::_HANDLERS_TRABALHO` se ele tiver proatividade (`checar`/`descrever`/`executar`/`custa_llm`; `custa_llm=False` só se **nunca** chama LLM) ·
+`resolvers/interacao.py::_HANDLERS_TRABALHO` se ele tiver proatividade (`checar`/`descrever`/`executar`/`custa_llm`; `custa_llm=False` só se **nunca** chama LLM; `executar` devolvendo `None` trabalha sem mandar mensagem ao chefe) ·
 `tests/test_<dominio>.py` · **`tests/conftest.py::_TABELAS`** (tabela nova fora dessa lista não é limpa entre testes e um teste contamina outro).
 A `especialidade` é a chave que o frontend usa para ligar o agente do banco ao personagem (`frontend/src/features/predio/agentes.ts`): combine o valor dos dois lados.
 

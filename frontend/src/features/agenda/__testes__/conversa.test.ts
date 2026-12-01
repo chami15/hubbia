@@ -28,3 +28,17 @@ describe('conversaDoServidor', () => {
     expect(conversaDoServidor({ falas: [], acao_pendente_id: null, aguardando_confirmacao: false })).toEqual({ falas: [], pendenteId: null })
   })
 })
+
+describe('conversaDoServidor com cartão', () => {
+  it('a proposta leva o cartão do payload para a fala', () => {
+    const cartao = { acao: 'criar' as const, titulo: 'Jantar', inicio_iso: '2026-12-04T19:00:00-03:00', fim_iso: '2026-12-04T21:00:00-03:00' }
+    const c: ConversaAgenda = {
+      falas: [{ ...fala(2, 'agente', 'Sábado 20h. Confirma?', 7), cartao }, { ...fala(3, 'agente', 'Antiga', 8), cartao: null }],
+      acao_pendente_id: 7,
+      aguardando_confirmacao: true,
+    }
+    const { falas } = conversaDoServidor(c)
+    expect(falas[0].cartao).toEqual(cartao)
+    expect(falas[1].cartao).toBeUndefined()
+  })
+})

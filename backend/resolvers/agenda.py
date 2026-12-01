@@ -29,6 +29,7 @@ pena extrair pra um resolver compartilhado — não fizemos isso agora
 porque só tem um consumidor até aqui.
 """
 import json
+import logging
 import re
 from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
@@ -36,7 +37,10 @@ from zoneinfo import ZoneInfo
 from agents.agenda import google_calendar
 from agents.agenda.agente import decidir
 from config import settings
+from resolvers import agenda_proposta
 from utils.query_executor import executar_query
+
+_log = logging.getLogger(__name__)
 
 _PADRAO_CONFIRMACAO = re.compile(r"^\s*(sim|confirma|confirmo|ok|blz|beleza|pode)\b", re.IGNORECASE)
 _PADRAO_REJEICAO = re.compile(r"^\s*(n[aã]o|cancela|cancelar)\b", re.IGNORECASE)
@@ -118,6 +122,8 @@ def obter_conversa(limite: int = 200) -> dict:
             "de": f["de"],
             "texto": f["texto"],
             "acao_pendente_id": f["acao_pendente_id"],
+            # o cartão sai do payload da ação, nunca da frase (resolvers/agenda_proposta.py)
+            "cartao": agenda_proposta.cartao(f["acao_tipo"], f["acao_payload"]) if f["acao_payload"] else None,
             "criado_em": f["criado_em"].isoformat(),
         }
         for f in executar_query("conversa_agenda:ultimas", params=(limite,))
@@ -152,6 +158,7 @@ def _responder_pendencia_atual(agente_id: int) -> dict:
         "mensagem": mensagem,
         "acao_pendente_id": pendente["id"],
         "aguardando_confirmacao": pendente["tipo"] != "aguardando_info",
+        "cartao": agenda_proposta.cartao(pendente["tipo"], pendente["payload"]),
     }
 
 
@@ -202,7 +209,19 @@ async def _acionar_agente(
         )
         return {"mensagem": decisao.mensagem, "acao_pendente_id": rows[0]["id"], "aguardando_confirmacao": False}
 
-    payload = dict(decisao.payload or {})
+    # O payload é o que o Google executa: validado e normalizado ANTES de virar ação pendente. Inválido não vira
+    # pendência (nada a confirmar), fica no log e o chefe vê o motivo. Sem nova chamada ao LLM: quem decide pedir de
+    # novo é o chefe (nunca retry automático).
+    try:
+        payload = agenda_proposta.validar(decisao.acao, decisao.payload, google_calendar.obter_evento)
+    except agenda_proposta.PropostaInvalida as exc:
+        _log.warning("Agenda: proposta recusada (%s). acao=%r payload=%r", exc, decisao.acao, decisao.payload)
+        return {
+            "mensagem": f"Não montei a proposta: {exc}. Nada foi marcado nem alterado; pode pedir de novo?",
+            "acao_pendente_id": None,
+            "aguardando_confirmacao": False,
+            "erro_proposta": str(exc),
+        }
     payload["pedido_original"] = pedido_original
     mensagem = _com_pedido_confirmacao(decisao.mensagem)
     rows = executar_query(
@@ -210,7 +229,12 @@ async def _acionar_agente(
         returning=True,
         params=(agente_id, decisao.acao, mensagem, json.dumps(payload)),
     )
-    return {"mensagem": mensagem, "acao_pendente_id": rows[0]["id"], "aguardando_confirmacao": True}
+    return {
+        "mensagem": mensagem,
+        "acao_pendente_id": rows[0]["id"],
+        "aguardando_confirmacao": True,
+        "cartao": agenda_proposta.cartao(decisao.acao, payload),
+    }
 
 
 def _com_pedido_confirmacao(mensagem: str) -> str:
@@ -322,6 +346,12 @@ def _confirmar_acao(acao_id: int) -> dict:
     acao = rows[0]
     if acao["status"] != "pendente":
         return {"mensagem": f"Essa ação já foi {acao['status']}, nada a fazer.", "acao_pendente_id": acao_id}
+    if agenda_proposta.cartao(acao["tipo"], acao["payload"]) is None:
+        # ação gravada antes da validação do payload (ou mexida no banco): sem cartão, o chefe não viu o que seria
+        # executado. Não executa.
+        motivo = "a proposta não tem os dados completos do evento; peça de novo"
+        executar_query("acoes_pendentes:marcar_confirmada_erro", commit=True, params=(motivo, acao_id))
+        return {"mensagem": f"Não executei: {motivo}.", "acao_pendente_id": acao_id}
 
     try:
         resultado = _executar_acao_real(acao["tipo"], acao["payload"])

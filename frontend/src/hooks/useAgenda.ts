@@ -5,7 +5,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { useMutation } from '@tanstack/react-query'
 import { confirmarAcao, enviarMensagem, obterConversa, rejeitarAcao } from '../api/agenda'
 import { mensagemDeErro } from '../api/client'
-import type { RespostaAgenda } from '../types/agenda'
+import type { CartaoAgenda, RespostaAgenda } from '../types/agenda'
 import { conversaDoServidor } from '../features/agenda/conversa'
 
 export interface FalaChat {
@@ -18,6 +18,8 @@ export interface FalaChat {
   // pendência. Guardado na própria fala (e não só no estado global) pra
   // os botões aparecerem na bolha certa, e não na última da lista.
   acaoPendenteId?: number
+  // a proposta em campos (o que vai ser executado): a bolha desenha o cartão e a frase vira legenda
+  cartao?: CartaoAgenda
 }
 
 // A conversa é gravada no backend (tabela `conversa_agenda`) e recarregada ao abrir o painel, junto
@@ -29,8 +31,8 @@ export function useConversaAgenda() {
   const [erro, setErro] = useState<string | null>(null)
   const proximoId = useRef(-1)
 
-  const adicionar = useCallback((de: FalaChat['de'], texto: string, acaoPendenteId?: number) => {
-    setFalas((atuais) => [...atuais, { id: proximoId.current--, de, texto, acaoPendenteId }])
+  const adicionar = useCallback((de: FalaChat['de'], texto: string, acaoPendenteId?: number, cartao?: CartaoAgenda | null) => {
+    setFalas((atuais) => [...atuais, { id: proximoId.current--, de, texto, acaoPendenteId, ...(cartao ? { cartao } : {}) }])
   }, [])
 
   // Toda resposta do backend passa por aqui: vira uma fala do agente e
@@ -39,7 +41,7 @@ export function useConversaAgenda() {
   const aplicarResposta = useCallback(
     (resposta: RespostaAgenda) => {
       const proposta = resposta.aguardando_confirmacao === true
-      adicionar('agente', resposta.mensagem, proposta ? (resposta.acao_pendente_id ?? undefined) : undefined)
+      adicionar('agente', resposta.mensagem, proposta ? (resposta.acao_pendente_id ?? undefined) : undefined, proposta ? resposta.cartao : null)
       // só uma PROPOSTA deixa algo pra clicar. Uma pergunta
       // (aguardando_info) também tem acao_pendente_id, mas se responde
       // digitando, não apertando botão.

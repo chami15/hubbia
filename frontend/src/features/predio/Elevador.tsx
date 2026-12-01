@@ -6,7 +6,7 @@ import type { AndarId } from './andares'
 import { andarPorId } from './andares'
 import type { ResumoAndar } from './mundo'
 import { TEMPOS, sentido, type Troca } from './trocaDeAndar'
-import './elevador.css'
+import './elevador-portas.css'
 
 const ACO = '#8b96a8'
 const ACO_ESCURO = '#4a5363'

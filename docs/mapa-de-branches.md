@@ -35,7 +35,7 @@ main ── backend (Sprint 0 e 2) + frontend com o prédio pixel + docs + supor
 | `feat/pauta` | **Pauta pronta (P1 a P6), sem PR** (base `feat/autonomia`) | Agente Pauta (secretário pessoal), `docs/pauta-desenho.md`. Migrations 015 a 019, rotas `/pauta`, agente no seed; P2: organizar (botão e tick) e perguntas; P3: o que já se sabe de cada tarefa; P4: sugestão do próximo passo; P5: clarear a vista; P6: painel em pixel art e sala no prédio. Traz também o tratador de erro da OpenAI (todos os agentes). Traz também a correção da duração nula das chamadas que falham (todos os agentes). Mergear **depois** da `feat/autonomia` e rodar `python -m scripts.migrate && python -m scripts.seed` |
 | `feat/andares` | **Pronta, sem PR** (base `feat/pauta`) | Prédio com andares: `docs/segundo-andar.md`. 2º andar vazio esperando o agente de investimentos; elevador de verdade entre andares; painel do elevador e portas na troca; salas ampliadas (agente ou copa) e mudança de agente de andar com obra. Mergear **depois** da `feat/pauta` |
 | `feat/safra` | **Em construção, sem PR** (base `feat/andares`) | Safra, gerente do dinheiro no 2º andar: `docs/safra-desenho.md`. S1 a S6 feitas (backend, painel, sala no 2º andar e relatório do mês); falta só testar o relatório com a chave da OpenAI |
-| `feat/produto-teste` | **Em construção, sem PR** (base `feat/safra`) | Produto de teste: `docs/produto-comercial.md` e `docs/deploy-vps.md`. Frentes da Pauta editáveis (migration 024), `AGENTES_ATIVOS` (modo produto: só a Pauta ligada, prédio com vagas para contratar), `CORS_ORIGINS`, `seed --vazio` e o kit da VPS (`deploy/`). Vale colher: tudo; o modo padrão (`AGENTES_ATIVOS=todos`) deixa o hubbia do chefe igual. Mergear **depois** da `feat/safra` e rodar `python -m scripts.migrate` |
+| `feat/produto-teste` | **Linha do produto: NÃO vai para a `main`** (base `feat/safra`, com a `main` mergeada em 01/12) | Produto de teste: `docs/produto-comercial.md` e `docs/deploy-vps.md`. Frentes da Pauta editáveis (migration 024), `AGENTES_ATIVOS` (modo produto: só a Pauta ligada, prédio com vagas para contratar), `CORS_ORIGINS`, `seed --vazio`, o kit da VPS (`deploy/`) e as melhorias da primeira rodada de feedback. Regras em "Linha do produto" abaixo |
 | `claude/modest-wright-cmvki7` | **Mantida** como laboratório 3D | Peso: `.glb` de 16,7 MB no git, bundle de 2,2 MB. As ideias dela entram na próxima sprint (`docs/aproveitamento-the-sims.md`) |
 
 Apagadas (o histórico segue nas tags): `claude/agents-hub-mvp-review-oh6zb0`, `feat/the-sims`, `frontend` (`v0.3.0`), `test/hubblaud` (`arquivo/hubblaud-prototipo`), `feat/backend-sprint-2`, `feat/predio-pixel`.
@@ -48,6 +48,17 @@ Apagadas (o histórico segue nas tags): `claude/agents-hub-mvp-review-oh6zb0`, `
 - **Perda real corrigida:** `pensando` e `executando` viraram o mesmo "trabalhando"; corrigido com teste de regressão (`status.test.ts`).
 - **Decisão do chefe:** os retratos antigos `frontend/public/agentes/*.png` **ficam** (podem servir depois).
 - **RNF02 aplicado:** a sala de máquinas mostra só o orçamento agregado; a API `/infra/*` não devolve modelo, tokens nem custo por execução.
+
+## Linha do produto (`feat/produto-teste`), decidido em 01/12/2026
+
+A `main` é o projeto completo do chefe; a `feat/produto-teste` é o produto de teste (`docs/produto-comercial.md`) e **não é mergeada na `main`**.
+
+- **Da `main` para o produto:** merge da `main` na `feat/produto-teste` (nunca o contrário). Foi assim em 01/12 (trouxe o histórico da Vita).
+- **Do produto para a `main`:** só por **cherry-pick** de commits de melhoria geral. Por isso essas melhorias entram em commits próprios e
+  pequenos, sem misturar com o que é só do produto (modo produto, vaga CONTRATA-SE, `deploy/`). Backend e frontend em commits separados.
+- Candidatos a cherry-pick hoje: frentes editáveis da Pauta, `CORS_ORIGINS`, `seed --vazio`, cartão da Agenda montado do payload,
+  só campos estruturados nos prompts fora da Cifra, orçamento por agente. O `AGENTES_ATIVOS` também serve à `main` (padrão `todos`),
+  mas o frontend do prédio que o usa é do produto: decidir caso a caso.
 
 ## Como integrar (diretrizes, não decisões)
 

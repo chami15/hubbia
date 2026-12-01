@@ -109,6 +109,12 @@ def buscar_eventos(termo: str, data_inicio_iso: str | None = None, data_fim_iso:
     return resultado.get("items", [])
 
 
+def obter_evento(evento_id: str) -> dict:
+    """Lê UM evento pelo id (só leitura). Usado para montar o cartão de mover/cancelar com o título e o horário
+    de verdade do evento, em vez de confiar no que o LLM escreveu sobre ele."""
+    return _get_service().events().get(calendarId=settings.google_calendar_id, eventId=evento_id).execute()
+
+
 def criar_evento_real(titulo: str, inicio_iso: str, fim_iso: str, descricao: str | None = None) -> dict:
     """Chamada real de criação — só deve ser chamada após confirmação
     humana de uma ação_pendente, nunca direto por uma tool do agente."""

@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { useConversaAgenda, type FalaChat } from '../../hooks/useAgenda'
 import { corCss, type AgenteVisual } from '../predio/agentes'
+import type { CartaoAgenda } from '../../types/agenda'
+import { cartaoNaTela } from './cartao'
 
 // O conteúdo do painel do Agenda: chat.
 //
@@ -209,7 +211,36 @@ function Bolha({ fala, agente, aberta }: { fala: FalaChat; agente: AgenteVisual;
             proposta · aguardando você
           </div>
         )}
-        {fala.texto}
+        {fala.cartao ? (
+          <>
+            <CartaoDaProposta cartao={fala.cartao} />
+            {/* a frase do LLM vira só legenda: o que vale é o cartão, que é o que o Google executa */}
+            <div style={{ marginTop: 6, fontSize: 11, color: '#8d8779' }}>{fala.texto}</div>
+          </>
+        ) : (
+          fala.texto
+        )}
+      </div>
+    </div>
+  )
+}
+
+/** O que vai ser feito no Google Calendar, campo por campo, montado do payload (features/agenda/cartao.ts). */
+function CartaoDaProposta({ cartao }: { cartao: CartaoAgenda }) {
+  const c = cartaoNaTela(cartao)
+  const corVerbo = c.destrutivo ? 'var(--danger)' : COR_PROPOSTA
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 3, whiteSpace: 'normal' }}>
+      <div style={{ fontSize: 10.5, fontWeight: 700, letterSpacing: '0.06em', textTransform: 'uppercase', color: corVerbo }}>{c.verbo}</div>
+      <div style={{ fontSize: 14, fontWeight: 700, color: '#f2ede3' }}>{c.titulo}</div>
+      {c.antes && (
+        <div style={{ fontSize: 12, color: '#8d8779' }}>
+          de <span style={{ textDecoration: 'line-through' }}>{c.antes}</span>
+        </div>
+      )}
+      <div style={{ fontSize: 12.5, textDecoration: c.destrutivo ? 'line-through' : undefined }}>
+        {c.antes ? 'para ' : ''}
+        {c.quando}
       </div>
     </div>
   )

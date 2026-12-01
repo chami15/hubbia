@@ -56,9 +56,17 @@ A `main` é o projeto completo do chefe; a `feat/produto-teste` é o produto de 
 - **Da `main` para o produto:** merge da `main` na `feat/produto-teste` (nunca o contrário). Foi assim em 01/12 (trouxe o histórico da Vita).
 - **Do produto para a `main`:** só por **cherry-pick** de commits de melhoria geral. Por isso essas melhorias entram em commits próprios e
   pequenos, sem misturar com o que é só do produto (modo produto, vaga CONTRATA-SE, `deploy/`). Backend e frontend em commits separados.
-- Candidatos a cherry-pick hoje: frentes editáveis da Pauta, `CORS_ORIGINS`, `seed --vazio`, cartão da Agenda montado do payload,
-  só campos estruturados nos prompts fora da Cifra, orçamento por agente. O `AGENTES_ATIVOS` também serve à `main` (padrão `todos`),
-  mas o frontend do prédio que o usa é do produto: decidir caso a caso.
+- Candidatos a cherry-pick (01/12), na ordem em que aplicam:
+  | Commit | O quê | Depende de |
+  |---|---|---|
+  | `084a566` | `elevador.css` → `elevador-portas.css`: **a `main` está vermelha** no teste de nomes sem isto | nada |
+  | `eeecad4` (backend) + `69044d1` (frontend) | Agenda: payload validado e cartão montado dele | nada |
+  | `d2db4a0` | Cifra: só campos estruturados no prompt (prompt injection) | nada (o `backend/AGENTS.md` pode pedir ajuste de uma linha) |
+  | `e241d5e` (backend) + `d9b125a` (frontend) | Pauta: frentes editáveis | nada |
+  | `22ac374` | `AGENTES_ATIVOS` (padrão `todos`), `CORS_ORIGINS`, `seed --vazio`, `main.py::criar_app` | nada |
+  | `c1556b7` (backend) + `92f69bb` (frontend) | orçamento por agente | `22ac374` (usa `utils/agentes_ativos.py` e o `criar_app`) |
+
+  O frontend do prédio no modo produto (`d959b9a`, `b26fbf1`) e o `deploy/` são só do produto.
 
 ## Como integrar (diretrizes, não decisões)
 

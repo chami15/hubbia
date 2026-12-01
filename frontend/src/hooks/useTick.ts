@@ -14,3 +14,8 @@ export function useOrcamentoDoDia() {
 
 // Avançar o tick sozinho não existe mais como ação da UI — virou parte
 // de useAvancarMundo (hooks/useMundo.ts), sempre junto da rodada.
+
+// Chave debaixo de ['tick', 'orcamento']: o invalidar depois de cada rodada (useMundo.ts) já a renova.
+export function useEstadoOrcamento() {
+  return useQuery({ queryKey: [...CHAVE_ORCAMENTO, 'estado'], queryFn: apiTick.obterEstadoOrcamento })
+}

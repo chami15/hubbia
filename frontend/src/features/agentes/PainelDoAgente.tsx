@@ -5,6 +5,7 @@ import { PainelAgente, type LarguraPainel } from './PainelAgente'
 import { EsqueletoPainel } from './EsqueletoPainel'
 import { SeDaBemCom } from './SeDaBemCom'
 import { HumorDoAgente } from './HumorDoAgente'
+import { OrcamentoDoAgente } from './OrcamentoDoAgente'
 import { TracosDoAgente } from './TracosDoAgente'
 
 // Escolhe QUAL painel abrir pra cada agente. Existe porque não há um
@@ -62,6 +63,7 @@ export function PainelDoAgente({ agenteId, aoFechar }: Props) {
       aoFechar={aoFechar}
       extra={
         <>
+          <OrcamentoDoAgente agente={agente} />
           <TracosDoAgente agente={agente} />
           <HumorDoAgente agente={agente} />
           <SeDaBemCom agente={agente} />

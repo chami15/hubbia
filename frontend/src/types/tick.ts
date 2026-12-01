@@ -40,3 +40,10 @@ export type RespostaTickAutomatico =
       parar: boolean
       espera_s: number | null
     }
+
+// GET /tick/orcamento/estado (backend/utils/orcamento.py): QUEM ficou sem orçamento de IA hoje. Sem valor nenhum
+// (custo nunca aparece na UI, princípio 4 do AGENTS.md). `agentes_esgotados` usa a especialidade do backend.
+export interface EstadoOrcamento {
+  global_esgotado: boolean
+  agentes_esgotados: string[]
+}

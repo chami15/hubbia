@@ -19,6 +19,10 @@ import { definirDryRunAtivo, dryRunEstaAtivo, lerPreviewSalva, salvarPreview } f
 import { somAtivo, tocarSom } from './som'
 import { mensagemDeErro } from '../../api/client'
 import { BolhaVita } from '../saude/BolhaVita'
+import { useRelogioMundo } from '../../hooks/useRelogio'
+import { useTickAutomatico } from '../../hooks/useTickAutomatico'
+import { horaDoDia, horaDoMundoMs, horaLocalDoNavegador } from '../predio/relogioDoMundo'
+import { RelogioDoTopo } from './RelogioDoTopo'
 import type { RodadaProcessada } from '../../types/interacao'
 
 // A tela do hub: a barra do topo (marca, relógio simulado e as ações) e, embaixo, o PRÉDIO — cada agente na sua
@@ -34,12 +38,6 @@ type Painel =
   | { tipo: 'configuracoes' }
   | { tipo: 'maquinas' }
   | { tipo: 'predio'; vaga?: number }
-
-/** Hora (0–24) da hora simulada ISO, sem passar pelo fuso do navegador: é a hora do mundo, não a do relógio. */
-function horaDoMundo(iso: string | null | undefined): number | null {
-  const m = iso?.match(/T(\d{2}):(\d{2})/)
-  return m ? Number(m[1]) + Number(m[2]) / 60 : null
-}
 
 export function Escritorio() {
   const hospedeiroRef = useRef<HTMLDivElement>(null)
@@ -60,6 +58,8 @@ export function Escritorio() {
   const [atalho, setAtalho] = useState<AgenteId | null>(null)
   const areaRef = useRef<HTMLElement>(null)
   const [dryRunAtivo, setDryRunAtivoState] = useState(dryRunEstaAtivo)
+  // tick automático: SEMPRE começa desligado ao carregar a página (padrão seguro); só o chefe liga. Não é lembrado entre sessões.
+  const [autoLigado, setAutoLigado] = useState(false)
   const [ultimoResultado, setUltimoResultado] = useState<ResultadoAvancoMundo | null>(() =>
     dryRunEstaAtivo() ? lerPreviewSalva() : null,
   )
@@ -99,7 +99,21 @@ export function Escritorio() {
     return () => m.destruir()
   }, [abrirAgente])
 
-  const hora = horaDoMundo(tick?.hora_simulada) ?? new Date().getHours() + new Date().getMinutes() / 60
+  // Hora do mundo: conta sobre o tempo real (ver relogioDoMundo.ts). O prédio recebe a hora com fração a cada segundo
+  // (o céu muda aos poucos); o React só guarda a hora CHEIA, que é o que o status ("dormindo") precisa, para a tela
+  // não re-renderizar a cada segundo. Sem backend, cai no relógio do navegador.
+  const { data: relogioMundo } = useRelogioMundo()
+  const [horaCheia, setHoraCheia] = useState(() => Math.floor(horaLocalDoNavegador()))
+  useEffect(() => {
+    const aplicar = () => {
+      const h = relogioMundo ? horaDoDia(horaDoMundoMs(relogioMundo, Date.now()), relogioMundo.fusoMin) : horaLocalDoNavegador()
+      mundo?.definirHora(h)
+      setHoraCheia(Math.floor(h))
+    }
+    aplicar()
+    const t = setInterval(aplicar, 1000)
+    return () => clearInterval(t)
+  }, [mundo, relogioMundo])
 
   // Ponte entre o dado (GET /agentes e mensagens, por id numérico e especialidade) e o prédio (id local).
   const status = useMemo(() => {
@@ -112,13 +126,12 @@ export function Escritorio() {
       const aoVivo = local.especialidade ? agentesAoVivo?.find((a) => a.especialidade === local.especialidade) : undefined
       // agente conceito (ou backend fora do ar): fica trabalhando de mentira, só para o prédio ter vida
       if (!aoVivo) continue
-      mapa.set(local.id, statusNoPredio(aoVivo.estado, remetentesComNaoLida.has(aoVivo.id), hora))
+      mapa.set(local.id, statusNoPredio(aoVivo.estado, remetentesComNaoLida.has(aoVivo.id), horaCheia))
     }
     return mapa
-  }, [agentesAoVivo, mensagens, hora])
+  }, [agentesAoVivo, mensagens, horaCheia])
 
   useEffect(() => mundo?.definirStatus(status), [mundo, status])
-  useEffect(() => mundo?.definirHora(hora), [mundo, hora])
   // com o atalho aberto, o personagem fica parado: a bolha está ancorada nele
   useEffect(() => {
     mundo?.congelar(atalho)
@@ -161,6 +174,16 @@ export function Escritorio() {
     }
   }
 
+  // o modo simulado (dry_run) é para conferir sem gastar: automático real ficaria contraditório, então fica desligado nele
+  useTickAutomatico({
+    ligado: autoLigado && !dryRunAtivo,
+    aoRodar: (r) => notificarResultadoDaRodada(r.rodada),
+    aoParar: (mensagem) => {
+      setAutoLigado(false)
+      notificar({ tipo: 'aviso', titulo: 'tick automático', texto: mensagem })
+    },
+  })
+
   function aoClicarAvancar() {
     avancar.mutate(dryRunAtivo, {
       onSuccess: (resultado) => {
@@ -194,7 +217,6 @@ export function Escritorio() {
     setAtalho(null)
     setPainel((atual) => (atual?.tipo === p.tipo ? null : p))
   }
-  const relogio = hora === null ? '--:--' : `${String(Math.floor(hora)).padStart(2, '0')}:${String(Math.floor((hora % 1) * 60)).padStart(2, '0')}`
 
   return (
     <div style={{ width: '100vw', height: '100dvh', overflow: 'hidden', display: 'flex', flexDirection: 'column', background: 'var(--void)', fontFamily: 'var(--fonte-display), ui-monospace, monospace', color: 'var(--ink)' }}>
@@ -216,7 +238,7 @@ export function Escritorio() {
         </div>
 
         <div title="relógio simulado do motor de tick" style={{ display: 'flex', alignItems: 'baseline', gap: 8, fontSize: 12, color: 'var(--ink-dim)' }}>
-          <span style={{ fontSize: 15, color: 'var(--ink)', fontVariantNumeric: 'tabular-nums' }}>{relogio}</span>
+          <RelogioDoTopo relogio={relogioMundo} />
           <span>tick {tick?.numero ?? '—'}</span>
           {dryRunAtivo && <span style={{ color: 'var(--official)' }}>· modo simulado</span>}
         </div>
@@ -234,6 +256,36 @@ export function Escritorio() {
           <BotaoBarra titulo="sala de máquinas" ativo={painel?.tipo === 'maquinas'} onClick={() => alternar({ tipo: 'maquinas' })}>
             <IconeSalaDeMaquinas tamanho={18} />
           </BotaoBarra>
+          <button
+            onClick={() => setAutoLigado((v) => !v)}
+            disabled={dryRunAtivo}
+            aria-pressed={autoLigado && !dryRunAtivo}
+            title={
+              dryRunAtivo
+                ? 'tick automático indisponível no modo simulado'
+                : autoLigado
+                  ? 'tick automático ligado: uma rodada de tempos em tempos, só no expediente e sob o orçamento. Clique para desligar'
+                  : 'ligar o tick automático (desligado por padrão)'
+            }
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: 6,
+              height: 34,
+              padding: '0 11px',
+              borderRadius: 8,
+              border: `1px solid ${autoLigado && !dryRunAtivo ? 'rgba(var(--accent-rgb), 0.5)' : 'var(--deck-line)'}`,
+              background: autoLigado && !dryRunAtivo ? 'rgba(var(--accent-rgb), 0.12)' : 'transparent',
+              color: autoLigado && !dryRunAtivo ? 'var(--accent)' : 'var(--ink)',
+              font: 'inherit',
+              fontSize: 12,
+              cursor: dryRunAtivo ? 'default' : 'pointer',
+              opacity: dryRunAtivo ? 0.45 : 1,
+            }}
+          >
+            {autoLigado && !dryRunAtivo && <span style={{ width: 7, height: 7, borderRadius: '50%', background: 'var(--accent)', animation: 'consolePing 1.8s cubic-bezier(.4,0,.6,1) infinite' }} />}
+            auto
+          </button>
           <button
             onClick={aoClicarAvancar}
             disabled={avancar.isPending}

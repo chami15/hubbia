@@ -16,6 +16,7 @@ from resolvers import safra, safra_carteira, safra_planejamento
 from resolvers import tick as resolver_tick
 from resolvers.safra_calculo import reais
 from resolvers.safra_simulacao import ConflitoDeEstado
+from utils import orcamento
 from utils.query_executor import executar_query
 
 # PETR4, BOVA11, HGLG11: o padrão de ticker da B3. Só maiúsculas (é como ticker aparece), para não pegar palavra comum.
@@ -69,7 +70,7 @@ async def gerar_relatorio() -> dict:
         raise ConflitoDeEstado("O relatório deste mês já foi feito. O próximo sai no mês que vem.")
     if not safra.listar_caixinhas() and not safra.listar_cartoes():
         raise ValueError("Ainda não há nada para relatar: cadastre as caixinhas ou o cartão primeiro.")
-    if resolver_tick.orcamento_disponivel_hoje() <= 0:
+    if not orcamento.pode_gastar("safra"):
         raise ConflitoDeEstado("O orçamento de hoje acabou. Peça o relatório de novo amanhã.")
     resultado = await agente_safra.gerar_relatorio(f"{mes:%m/%Y}", _dados_do_mes(mes))
     rel = resultado["dado"].model_dump()

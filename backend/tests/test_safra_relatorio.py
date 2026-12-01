@@ -55,7 +55,10 @@ class TestGuardrails:
         assert modelo.call_count == 1
 
     async def test_sem_orcamento_nao_chama(self, cenario, modelo, monkeypatch):
-        monkeypatch.setattr(relatorio.resolver_tick, "orcamento_disponivel_hoje", lambda: 0)
+        # gasto de verdade em tick_execucoes acima do teto global (antes simulava a função antiga do tick)
+        from tests.helpers import registrar_gasto
+        outro = executar_query("agentes:upsert", returning=True, params=("Pauta", "colaborador", "pauta", None, "{}", 5, 4))[0]["id"]
+        registrar_gasto(outro, 5.0)
         with pytest.raises(ConflitoDeEstado, match="orçamento"):
             await relatorio.gerar_relatorio()
         assert modelo.call_count == 0

@@ -14,6 +14,7 @@ from pydantic import BaseModel, Field
 
 from agents._shared.execucoes import cronometrar, registrar_execucao
 from config import settings
+from utils import orcamento
 
 load_dotenv()
 
@@ -75,6 +76,7 @@ async def gerar_analise(dados_calculados: dict) -> dict:
     tokens_out, custo_usd. Lança RuntimeError se a chamada ou o parsing
     falharem.
     """
+    orcamento.garantir(_ESPECIALIDADE)  # teto do agente e global (utils/orcamento.py)
     model = _get_model()
     prompt = SYSTEM_PROMPT.format(
         dados_json=json.dumps(dados_calculados, ensure_ascii=False, indent=2, default=str)

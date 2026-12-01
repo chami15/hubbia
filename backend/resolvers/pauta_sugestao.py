@@ -15,6 +15,7 @@ from config import settings
 from resolvers import pauta as base
 from resolvers import pauta_regras as regras
 from resolvers import tick as resolver_tick
+from utils import orcamento
 from utils.query_executor import executar_query
 from utils.transacao import em_transacao
 
@@ -47,7 +48,7 @@ async def sugerir(tarefa_id: int) -> dict:
     ativa = sugestao_ativa(tarefa_id)
     if ativa and ativa["base_hash"] == impressao:
         return {"sugestao": ativa, "nova": False}
-    if resolver_tick.orcamento_disponivel_hoje() <= 0:
+    if not orcamento.pode_gastar("pauta"):
         raise base.ConflitoDeEstado("O orçamento de hoje acabou. Peça a sugestão de novo amanhã.")
 
     executar_query("sugestoes:expirar_gerando", commit=True, params=(tarefa_id, _MINUTOS_GERANDO))

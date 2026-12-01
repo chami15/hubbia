@@ -21,6 +21,7 @@ from pydantic import BaseModel, Field
 
 from agents._shared.execucoes import cronometrar, registrar_execucao
 from config import settings
+from utils import orcamento
 
 load_dotenv()
 
@@ -276,6 +277,7 @@ async def estimar_macros_texto(descricao: str, tipo_refeicao: str, perfil: dict)
     """Lança RuntimeError/ValueError se a chamada, o parsing ou a checagem
     de consistência falharem — uma tentativa só, sem retry automático (não
     gasta token à toa tentando se corrigir sozinho)."""
+    orcamento.garantir(_ESPECIALIDADE)  # teto do agente e global (utils/orcamento.py)
     modelo = _get_model_macro()
     prompt = _PROMPT_MACRO.format(
         perfil_json=json.dumps(perfil, ensure_ascii=False, default=str),
@@ -298,6 +300,7 @@ async def estimar_macros_texto(descricao: str, tipo_refeicao: str, perfil: dict)
 
 
 async def estimar_macros_foto(imagem_base64: str, mime_type: str, tipo_refeicao: str, perfil: dict) -> dict:
+    orcamento.garantir(_ESPECIALIDADE)  # teto do agente e global (utils/orcamento.py)
     modelo = _get_model_macro()
     prompt_texto = _PROMPT_MACRO.format(
         perfil_json=json.dumps(perfil, ensure_ascii=False, default=str),
@@ -328,6 +331,7 @@ async def estimar_macros_foto(imagem_base64: str, mime_type: str, tipo_refeicao:
 
 
 async def gerar_plano_dieta(perfil: dict) -> dict:
+    orcamento.garantir(_ESPECIALIDADE)  # teto do agente e global (utils/orcamento.py)
     modelo = _get_model_plano()
     prompt = _PROMPT_PLANO.format(perfil_json=json.dumps(perfil, ensure_ascii=False, default=str))
     with cronometrar() as t:
@@ -346,6 +350,7 @@ async def gerar_plano_dieta(perfil: dict) -> dict:
 
 
 async def gerar_relatorio_semanal(dados_semana: dict) -> dict:
+    orcamento.garantir(_ESPECIALIDADE)  # teto do agente e global (utils/orcamento.py)
     modelo = _get_model_relatorio()
     prompt = _PROMPT_RELATORIO.format(
         dados_json=json.dumps(dados_semana, ensure_ascii=False, indent=2, default=str)

@@ -12,20 +12,15 @@ docs/backlog-futuro.md pra quando isso mudar).
 """
 import json
 from datetime import datetime
-from zoneinfo import ZoneInfo
 
 from config import settings
 from resolvers import relogio
+from utils import orcamento
 from utils.query_executor import executar_query
 
 
-def _agora() -> datetime:
-    return datetime.now(ZoneInfo(settings.timezone_padrao))
-
-
 def _inicio_do_dia() -> datetime:
-    hoje = _agora().date()
-    return datetime.combine(hoje, datetime.min.time(), tzinfo=ZoneInfo(settings.timezone_padrao))
+    return orcamento.inicio_do_dia()  # uma regra só de "hoje" para o tick e para os tetos (utils/orcamento.py)
 
 
 def obter_tick_atual() -> dict | None:
@@ -50,9 +45,7 @@ def orcamento_gasto_hoje() -> float:
     mais caro do hub, o único com tool-calling — nunca gravou custo em
     tabela nenhuma, então nunca entrou na conta. Com uma tabela só,
     agente novo entra na contabilidade sem editar SQL de ninguém."""
-    inicio = _inicio_do_dia()
-    rows = executar_query("tick_execucoes:custo_gasto_hoje", params=(inicio,))
-    return float(rows[0]["total"])
+    return orcamento.gasto_global_hoje()
 
 
 def orcamento_disponivel_hoje() -> float:

@@ -40,7 +40,7 @@ from resolvers import financeiro as resolver_financeiro
 from resolvers import norte as resolver_norte
 from resolvers import saude as resolver_saude
 from resolvers import tick as resolver_tick
-from utils import agentes_ativos
+from utils import agentes_ativos, orcamento
 from utils.query_executor import executar_query
 
 _ESTADO_FALANDO = "falando"
@@ -479,9 +479,14 @@ async def processar_tick_completo(dry_run: bool = False) -> dict:
         # cada agente tem fica em `_HANDLERS_TRABALHO`.
         handler = _HANDLERS_TRABALHO.get(agente["especialidade"])
         contexto_trabalho = None
+        # Teto do PRÓPRIO agente (utils/orcamento.py): quem estourou o seu para sozinho, os outros seguem. O global
+        # (`sem_orcamento`) continua parando tudo que custa.
+        sem_orcamento_do_agente = sem_orcamento or not orcamento.pode_gastar(agente["especialidade"])
+        if sem_orcamento_do_agente and not sem_orcamento:
+            entrada["aviso"] = "Orçamento de IA do dia acabou para este agente."
         # com o teto estourado, nem checa o que custa: a checagem da
         # Agenda, por exemplo, já bate no Google antes de qualquer coisa
-        if handler and not (sem_orcamento and handler["custa_llm"]):
+        if handler and not (sem_orcamento_do_agente and handler["custa_llm"]):
             try:
                 contexto_trabalho = handler["checar"](agente)
             except Exception as exc:
@@ -519,7 +524,7 @@ async def processar_tick_completo(dry_run: bool = False) -> dict:
 
         # social sempre custa LLM (gera a mensagem) — com o teto
         # estourado ninguém puxa papo
-        if not permite_social or sem_orcamento:
+        if not permite_social or sem_orcamento_do_agente:
             resultado["interacoes"].append(entrada)
             continue
 

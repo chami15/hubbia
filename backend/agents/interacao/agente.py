@@ -16,6 +16,7 @@ from pydantic import BaseModel, Field
 
 from agents._shared.execucoes import cronometrar, registrar_execucao
 from config import settings
+from utils import orcamento
 
 load_dotenv()
 
@@ -127,6 +128,7 @@ async def gerar_mensagem_social(
     - `pode_puxar_assunto_novo=True`: pode puxar assunto novo (usa o
       evento como gancho, se tiver) — ocasional, ou pra começar do
       zero quando não há conversa em andamento."""
+    orcamento.garantir(especialidade_remetente)  # teto do agente e global (utils/orcamento.py)
     modelo = _get_model_social()
     if mensagem_para_responder:
         instrucao_assunto = (

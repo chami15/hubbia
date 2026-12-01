@@ -21,6 +21,7 @@ from agents._shared.execucoes import cronometrar, registrar_execucao
 from agents._shared.guardrails import MAX_TOOL_CALLS, RECURSION_LIMIT, tratar_erros_tools
 from agents.agenda.tools import buscar_eventos, listar_eventos_periodo
 from config import settings
+from utils import orcamento
 
 load_dotenv()
 
@@ -184,6 +185,7 @@ async def decidir(mensagem_contexto: str, agora_iso: str) -> DecisaoAgenda:
     `recursion_limit` é o teto físico — se o agente ficar girando (tool
     falhando repetidamente, por exemplo), o LangGraph interrompe sozinho
     em vez de continuar chamando a OpenAI sem parar."""
+    orcamento.garantir(_ESPECIALIDADE)  # teto do agente e global, antes de criar o agente (utils/orcamento.py)
     agente = _get_agente()
     prompt_sistema = SYSTEM_PROMPT.format(agora=agora_iso, max_tool_calls=MAX_TOOL_CALLS)
 

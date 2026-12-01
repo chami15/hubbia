@@ -19,6 +19,7 @@ from config import settings
 from resolvers import pauta as base
 from resolvers import pauta_regras as regras
 from resolvers import tick as resolver_tick
+from utils import orcamento
 from utils.query_executor import executar_query
 from utils.transacao import em_transacao
 
@@ -65,7 +66,7 @@ async def organizar() -> dict:
     resumo = _resumo_vazio()
     if not executar_query("anotacoes:existe_nova")[0]["existe"]:
         return resumo
-    if resolver_tick.orcamento_disponivel_hoje() <= 0:
+    if not orcamento.pode_gastar("pauta"):
         raise base.ConflitoDeEstado("O orçamento de hoje acabou. Os textos continuam guardados e esperam até amanhã.")
 
     lote = executar_query(

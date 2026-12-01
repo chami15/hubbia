@@ -13,6 +13,7 @@ from config import settings
 from resolvers import pauta as base
 from resolvers import pauta_regras as regras
 from resolvers import tick as resolver_tick
+from utils import orcamento
 from utils.query_executor import executar_query
 from utils.transacao import em_transacao
 
@@ -59,7 +60,7 @@ async def consolidar_tarefa(tarefa_id: int) -> list[dict] | None:
     )
     if not textos:
         return None
-    if resolver_tick.orcamento_disponivel_hoje() <= 0:
+    if not orcamento.pode_gastar("pauta"):
         executar_query("anotacoes:liberar_reserva", commit=True, params=([t["id"] for t in textos],))
         raise base.ConflitoDeEstado("O orçamento de hoje acabou. O contexto é atualizado amanhã.")
 

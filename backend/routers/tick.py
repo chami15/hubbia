@@ -6,6 +6,7 @@ from fastapi import APIRouter, Query
 
 from resolvers import tick as resolver
 from resolvers import tick_automatico
+from utils import orcamento
 
 router = APIRouter(prefix="/tick", tags=["tick"])
 
@@ -31,6 +32,13 @@ def obter_orcamento_do_dia():
         "gasto_hoje": round(resolver.orcamento_gasto_hoje(), 6),
         "disponivel_hoje": round(resolver.orcamento_disponivel_hoje(), 6),
     }
+
+
+@router.get("/orcamento/estado")
+def obter_estado_do_orcamento():
+    """Quem ficou sem orçamento de IA hoje (o global e cada agente). Só o estado, nunca valor: é o que a tela mostra
+    (princípio 4). Os valores continuam em GET /tick/orcamento, que a tela não exibe."""
+    return orcamento.estado_do_dia()
 
 
 @router.post("/automatico")

@@ -40,8 +40,12 @@ class Settings(BaseSettings):
     tick_automatico_max_dia: int = 40
     tick_automatico_fatia_orcamento: float = 0.75
 
-    # Controle de custo
+    # Controle de custo (utils/orcamento.py). O global é a última barreira; cada agente tem também o próprio teto.
     orcamento_diario_usd: float = 1.0
+    # "agenda=0.10,pauta=0.20" (especialidade ou nome do personagem). Quem não está aqui usa o padrão abaixo.
+    orcamento_diario_por_agente: str = ""
+    # Padrão por agente: metade do global padrão, para um agente sozinho não comer o dia de todos.
+    orcamento_diario_agente_padrao_usd: float = 0.5
 
     # Preço por 1K tokens (USD) do modelo forte, usado só pra estimar
     # custo_usd nos registros de execução. CONFERIR na página de pricing

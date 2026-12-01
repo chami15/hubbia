@@ -46,6 +46,11 @@ def _ler(valor: str) -> list[str]:
     return [esp for esp in AGENTES_CONHECIDOS if esp in escolhidos]  # ordem estável, a do prédio
 
 
+def apelido(nome: str) -> str | None:
+    """Nome do personagem ("cifra") -> especialidade ("financeiro"); None se não conhece."""
+    return _APELIDOS.get(nome.strip().lower())
+
+
 def ativos() -> list[str]:
     return _ler(settings.agentes_ativos)
 

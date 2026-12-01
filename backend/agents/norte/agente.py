@@ -18,6 +18,7 @@ from pydantic import BaseModel, Field
 
 from agents._shared.execucoes import cronometrar, registrar_execucao
 from config import settings
+from utils import orcamento
 
 # Chave de junção com a linha em `agentes` — `registrar_execucao`
 # resolve o id numérico por ela.
@@ -186,6 +187,7 @@ def _extrair_resultado(resultado: dict, barato: bool, prompt: str | None = None,
 async def escanear_projeto(arvore_raiz: list[dict], readme: str | None, manifests: list[dict]) -> dict:
     """Lança RuntimeError se a chamada ou o parsing falharem — uma
     tentativa só, sem retry automático."""
+    orcamento.garantir(_ESPECIALIDADE)  # teto do agente e global (utils/orcamento.py)
     modelo = _get_model_scan()
     prompt = _PROMPT_SCAN.format(
         arvore_raiz=json.dumps(arvore_raiz, ensure_ascii=False),
@@ -211,6 +213,7 @@ async def escanear_projeto(arvore_raiz: list[dict], readme: str | None, manifest
 
 
 async def gerar_card(contexto_projeto: dict, mudancas_recentes: dict, historico_cards: list[dict]) -> dict:
+    orcamento.garantir(_ESPECIALIDADE)  # teto do agente e global (utils/orcamento.py)
     modelo = _get_model_card()
     prompt = _PROMPT_CARD.format(
         contexto_projeto=json.dumps(contexto_projeto, ensure_ascii=False, default=str),

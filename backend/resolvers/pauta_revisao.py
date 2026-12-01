@@ -18,6 +18,7 @@ from config import settings
 from resolvers import pauta as base
 from resolvers import pauta_regras as regras
 from resolvers import tick as resolver_tick
+from utils import orcamento
 from utils.query_executor import executar_query
 from utils.transacao import em_transacao
 
@@ -63,7 +64,7 @@ async def clarear() -> dict:
 
     executar_query("revisoes:expirar_gerando", commit=True, params=(_MINUTOS_GERANDO,))
     sem_llm = len(tarefas) <= 1
-    if not sem_llm and resolver_tick.orcamento_disponivel_hoje() <= 0:
+    if not sem_llm and not orcamento.pode_gastar("pauta"):
         raise base.ConflitoDeEstado("O orçamento de hoje acabou. Peça para clarear a vista de novo amanhã.")
     try:
         reserva = executar_query("revisoes:reservar", returning=True, params=(impressao,))[0]["id"]

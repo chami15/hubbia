@@ -156,3 +156,12 @@ SELECT count(*) AS total
 FROM tick_execucoes e
 JOIN agentes a ON a.id = e.agente_id
 WHERE a.especialidade = %s AND e.criado_em >= %s AND NOT e.dry_run;
+
+--QUERY: custo_gasto_hoje_por_agente
+-- O teto por agente (agents/_shared/orcamento.py) sai daqui: mesmo filtro do custo_gasto_hoje, separado por agente.
+SELECT a.especialidade, COALESCE(SUM(e.custo_usd), 0) AS total
+FROM tick_execucoes e
+JOIN agentes a ON a.id = e.agente_id
+WHERE e.criado_em >= %s
+  AND e.dry_run = FALSE
+GROUP BY a.especialidade;

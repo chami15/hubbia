@@ -17,6 +17,7 @@ from pydantic import BaseModel, Field
 
 from agents._shared.execucoes import cronometrar, registrar_execucao
 from config import settings
+from utils import orcamento
 
 load_dotenv()
 
@@ -246,6 +247,7 @@ async def _chamar(criar_modelo, prompt: str, o_que: str) -> dict:
     """Uma chamada, uma tentativa. Falhou -> RuntimeError (o gasto é registrado mesmo assim).
     O modelo é criado DENTRO do try: sem chave da OpenAI (ou com o modelo mal configurado) o erro sai ao criar, e
     fora daqui virava 500 cru e prendia os textos em `lendo` (regressão em test_pauta_organizar)."""
+    orcamento.garantir(_ESPECIALIDADE)  # teto do agente e global, antes de criar o modelo (utils/orcamento.py)
     erro = None
     with cronometrar() as t:
         try:

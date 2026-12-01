@@ -19,7 +19,7 @@ from openai import OpenAIError
 
 from routers import agenda, agentes, financeiro, infra, interacao, mensagens, norte, pauta, relogio, safra, saude, tick
 from config import settings
-from utils import agentes_ativos
+from utils import agentes_ativos, orcamento
 from utils.connection import close_pool
 
 
@@ -58,6 +58,7 @@ def criar_app() -> FastAPI:
     """Monta o app a partir do `settings` do momento. Função (e não só o `app` do módulo) para os testes montarem
     um app no modo produto sem reimportar nada."""
     ligados = agentes_ativos.ativos()  # nome desconhecido em AGENTES_ATIVOS levanta aqui: o backend nem sobe
+    orcamento.tetos_por_agente()  # idem para ORCAMENTO_DIARIO_POR_AGENTE mal escrito
 
     app = FastAPI(title="Hub de Agentes — Backend", version="0.2.0", lifespan=lifespan)
 

@@ -10,6 +10,7 @@ from pydantic import BaseModel, Field
 
 from agents._shared.execucoes import cronometrar, registrar_execucao
 from config import settings
+from utils import orcamento
 
 load_dotenv()
 
@@ -48,6 +49,7 @@ def _criar_modelo():
 async def gerar_relatorio(mes: str, dados: str) -> dict:
     """Uma chamada, uma tentativa. O modelo é criado DENTRO do try (sem chave, o erro sai ao criar)."""
     prompt = PROMPT.format(mes=mes, dados=dados)
+    orcamento.garantir(_ESPECIALIDADE)  # teto do agente e global (utils/orcamento.py)
     erro = None
     with cronometrar() as t:
         try:

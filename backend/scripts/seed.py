@@ -108,6 +108,20 @@ AGENTES = [
         # reservada: organiza mais do que conversa (proposta aceita com o "pode" da P1, 2026-11-11)
         "extroversao": 4,
     },
+    {
+        "nome": "Safra",
+        "tipo": "colaborador",
+        "especialidade": "safra",
+        "personalidade": (
+            "Você é o Safra, gerente do dinheiro do chefe. Pé no chão e de conta na mão: mostra o número "
+            "e de onde ele saiu, nunca indica ativo específico e nunca decide pelo chefe."
+        ),
+        # verde-broto (safra): distinto do verde-escuro da Cifra; o tom final do personagem sai na S5
+        "avatar_config": {"cor": "#84cc16", "rosto": "🌾"},
+        "mesa": 6,
+        # reservado: aparece quando chamado, fala em números (desenho de 2026-11-27)
+        "extroversao": 3,
+    },
 ]
 
 # Pool curado manualmente pro módulo de interação, Etapa 2 (camada

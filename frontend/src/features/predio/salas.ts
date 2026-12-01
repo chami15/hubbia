@@ -161,6 +161,7 @@ const lar = mesa(9, 2, 'red', 'white', 5);
 const rota = mesa(3, 2, 'blue', 'wood', 7);
 const motriz = mesa(2, 2, 'gray', 'dark', 9);
 const pauta = mesa(3, 2, 'gray', 'white', 8);
+const safra = mesa(3, 2, 'green', 'wood', 10);
 
 export const SALAS: Record<string, ModeloSala> = {
   // Financeiro: arquivos, pastas, impressora, segunda mesa com a planilha
@@ -266,6 +267,25 @@ export const SALAS: Record<string, ModeloSala> = {
     ],
     tapetes: [{ lx: 10.5, ly: 4.25, w: 3.5, h: 2.5, cor: '#f2d48a' }],
     quadro: Q('xx>....'),
+  },
+  // Gerente do dinheiro (Safra): arquivo de extratos, pastas, quadro de metas, plantas (a safra) e a poltrona das contas
+  safra: {
+    piso: 'wood', tint: '#d9cfa8', tint2: '#cfc49a',
+    parede: { base: '#f4f7ea', trim: '#84cc16', pattern: 'wood_panel' },
+    naParede: [m('window', 0, 0, { extra: 'janela' }), m('sign', 2.5, 0, { extra: 'placa' }), m('whiteboard', 10, 0, { extra: 'quadro' }), m('clock', 13, 0, { extra: 'relogio' })],
+    chao: [
+      ...safra.moveis, m('binder_shelf', 8, 0, { seed: 91 }), m('binder_shelf', 9, 0, { seed: 92 }),
+      m('filing_cabinet', 0, 2), m('filing_cabinet', 0, 3), m('water_cooler', 13, 2),
+      m('armchair', 12, 5, { variant: 'left' }), m('floor_lamp', 13, 4),
+      m('plant_tall', 13, 7, { variant: 'ficus' }), m('plant_tall', 5, 0, { variant: 'bonsai' }), m('plant_small', 0, 7, { variant: 'fern' }),
+    ],
+    lugares: [
+      safra.lugar, pe(9, 1, 'up', 'read', 'Conferindo as pastas', 'papers'), pe(11, 1, 'up', 'use', 'Atualizando o quadro de metas'),
+      pe(1, 3, 'left', 'use', 'No arquivo de extratos'), pe(12, 2, 'right', 'drink', 'No bebedouro', 'water'),
+      senta(12, 5, 'left', 'read', 'Fazendo as contas na poltrona', { held: 'papers', descanso: true }), pe(4, 6, 'down', 'stretch', 'Pausa para esticar'),
+    ],
+    tapetes: [{ lx: 10.5, ly: 4.25, w: 3.5, h: 2.5, cor: '#c5dd8f' }],
+    quadro: Q('xxx>...'),
   },
   lume: {
     piso: 'carpet', tint: '#cdc8de', tint2: '#c2bbd5',
@@ -458,6 +478,20 @@ export const ANEXOS: Record<string, AnexoModelo> = {
       pe(6, 1, 'up', 'drink', 'Olhando a vista', 'coffee'),
     ],
     tapetes: [{ lx: 1, ly: 4, w: 11, h: 3, cor: '#e7a0bd' }],
+  },
+  // Safra: sala de planejamento com o arquivo (o "cofre") e a mesa das metas
+  safra: {
+    naParede: [m('painting', 3, 0, { seed: 12 }), m('window', 9, 0, { extra: 'janela' }), m('clock', 12, 0, { extra: 'relogio' })],
+    chao: [
+      m('filing_cabinet', 2, 0), m('filing_cabinet', 3, 0), m('filing_cabinet', 4, 0),
+      m('meeting_table', 8, 3, { seed: 13 }), m('stool', 8, 2), m('stool', 10, 2), m('stool', 8, 5), m('stool', 10, 5),
+      m('plant_tall', 12, 7, { variant: 'bonsai' }), m('plant_tall', 1, 7, { variant: 'monstera' }),
+    ],
+    lugares: [
+      senta(8, 2, 'down', 'talk', 'Planejando a safra', { held: 'papers' }), senta(10, 5, 'up', 'read', 'Revisando as metas', { held: 'papers' }),
+      pe(3, 1, 'up', 'use', 'No cofre'),
+    ],
+    tapetes: [{ lx: 7, ly: 2, w: 5, h: 4, cor: '#c5dd8f' }],
   },
   // Copa maior: mais mesas, outro sofá e um segundo café
   copa: {

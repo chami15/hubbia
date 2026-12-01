@@ -50,6 +50,11 @@ export const PERSONALIDADES: Record<AgenteId, Personalidade> = {
     sono: [22, 5], ritmo: 1.1, saiDaSala: 0.15,
     favoritos: { 'Organizando o quadro': 3, 'Separando as pastas': 2, 'Arquivando no gaveteiro': 1.5 },
   },
+  // pé no chão: vive na mesa e no quadro de metas, faz as contas na poltrona; quase não sai da sala
+  safra: {
+    sono: [23, 6], ritmo: 1.2, saiDaSala: 0.15,
+    favoritos: { 'Atualizando o quadro de metas': 3, 'Conferindo as pastas': 2, 'No arquivo de extratos': 1.5 },
+  },
   lume: { sono: [23, 7], ritmo: 1.3, saiDaSala: 0.1, favoritos: { 'Lendo na poltrona': 3, 'Escolhendo um livro': 2 } },
   lar: { sono: [22, 6], ritmo: 1, saiDaSala: 0.2, favoritos: { 'Esquentando o almoço': 2, 'Fazendo a lista de compras': 2 } },
   rota: { sono: [0, 8], ritmo: 1, saiDaSala: 0.3, favoritos: { 'Sonhando na janela': 2, 'Lendo um guia de viagem': 2 } },

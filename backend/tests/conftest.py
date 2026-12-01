@@ -41,6 +41,9 @@ _TABELAS = [
     "projetos", "cards",
     # Pauta. `frentes` fica de fora de propósito: as três fixas nascem na migration 015 e são parte do modelo
     "tarefas", "anotacoes", "checklist_itens", "perguntas", "contexto_topicos", "sugestoes", "revisoes", "revisao_itens",
+    # Safra. `safra_config` também: o resolver recria a linha com os padrões na primeira leitura
+    "safra_caixinhas", "safra_compromissos", "safra_cartoes", "safra_objetivos", "safra_config",
+    "safra_simulacoes", "safra_retiradas", "safra_relatorios",
 ]
 
 

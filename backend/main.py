@@ -17,7 +17,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from openai import OpenAIError
 
-from routers import agenda, agentes, financeiro, infra, interacao, mensagens, norte, pauta, relogio, saude, tick
+from routers import agenda, agentes, financeiro, infra, interacao, mensagens, norte, pauta, relogio, safra, saude, tick
 from utils.connection import close_pool
 
 
@@ -61,6 +61,7 @@ app.include_router(interacao.router)
 app.include_router(infra.router)
 app.include_router(relogio.router)
 app.include_router(pauta.router)
+app.include_router(safra.router)
 
 
 @app.get("/health", tags=["infra"])

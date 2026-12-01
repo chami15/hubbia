@@ -16,14 +16,15 @@ import * as art from './habblaud/art/index';
 import { pixelText, pixelTextWidth } from './habblaud/art/pixelfont';
 import { FURNITURE, TILE, type Dir, type HeldItem, type Pose, type ScreenMode, type Sprite } from './habblaud/art/api';
 import { agentePorId, type AgenteId } from './agentes';
-import { COPA, RECEPCAO, SALAS, VAGA, type ModeloSala, type MovelModelo } from './salas';
+import { SALAS, VAGA, anexoDe, type ModeloSala, type MovelModelo } from './salas';
+import { TERREO, type AndarDef } from './andares';
 
 export const ROWS = 26;
 export const H = ROWS * TILE;
 const CORE_W = 12;
 const SALA_W = 14;
-/** No máximo 8 salas de agente (4 colunas). */
-export const MAX_VAGAS = 8;
+/** Salas de agente do térreo (6: 3 colunas). Os outros andares dizem o seu em `andares.ts`. */
+export const MAX_VAGAS = TERREO.maxVagas;
 /** Duração da obra e da desmontagem (as do habblaud). */
 export const OBRA_MS = 2600;
 export const DESMONTE_MS = 2200;
@@ -51,13 +52,32 @@ export interface Area {
   livre?: boolean;
   /** Texto da placa. */
   placa?: string;
+  /** Parte do núcleo do andar (hall do elevador ou copa), em vez de sala de agente. */
+  nucleo?: 'hall' | 'copa';
+  /** Metade nova de uma sala ampliada: o id da sala original (agente ou 'copa'). Sem porta e sem divisória com ela. */
+  anexoDe?: AreaId;
 }
+
+/**
+ * Salas ampliadas de um andar: vaga absorvida → de quem é a ampliação (id do agente ou 'copa'). A vaga absorvida deixa
+ * de ser vaga livre; a sala ocupa as duas, sem parede no meio e com uma porta só (decisão do chefe, 2026-11-13).
+ */
+export type Ampliacoes = Record<number, AgenteId | 'copa'>;
 
 /** Um móvel já posicionado no mundo. */
 export interface Movel extends MovelModelo {
   area: Area;
   /** Ordem na obra (os móveis aparecem um a um). */
   ordem: number;
+  /** Índice do elevador no andar (só nos elevadores): é a porta que abre quando alguém chega ou sai por ele. */
+  elevador?: number;
+}
+
+/** Um elevador do andar: onde se espera (tile na frente da porta) e o retângulo da porta (px), para o clique. */
+export interface Elevador {
+  tile: [number, number];
+  area: AreaId;
+  rect: { x: number; y: number; w: number; h: number };
 }
 
 export interface Lugar {
@@ -78,6 +98,9 @@ export interface Lugar {
 }
 
 export interface Predio {
+  andar: AndarDef;
+  /** Na ordem em que aparecem no hall (da esquerda para a direita). */
+  elevadores: Elevador[];
   cols: number;
   W: number;
   areas: Area[];
@@ -94,31 +117,53 @@ const mundo = (a: Area, lx: number, ly: number): [number, number] => [a.x0 + lx,
 /** Pés no centro de um tile (altura de quem anda). */
 export const pesNoTile = (c: number, r: number): [number, number] => [c * TILE + 8, r * TILE + WALK_FOOT_DY];
 
-/** Onde os agentes aparecem: na frente dos elevadores da recepção. */
-export const SAIDA_ELEVADOR: readonly [number, number][] = [
-  [2, ANDAR_CIMA.piso],
-  [5, ANDAR_CIMA.piso],
-];
+/**
+ * Quantas colunas de salas o andar tem: fixas pelo `maxVagas` (todo andar com o mesmo desenho, decisão do chefe). As
+ * vagas a mais que alguém passe (dado antigo) não somem: o andar estica para caber, em vez de esconder um agente.
+ */
+function colunasDeSalas(vagas: readonly unknown[], andar: AndarDef): number {
+  return Math.max(Math.ceil(andar.maxVagas / 2), Math.ceil(vagas.length / 2));
+}
 
-/** Coluna inicial e andar de uma vaga. */
-export function posicaoDaVaga(i: number): { x0: number; andar: 'cima' | 'baixo' } {
-  return { x0: CORE_W + Math.floor(i / 2) * SALA_W, andar: i % 2 === 0 ? 'cima' : 'baixo' };
+/** Coluna inicial e lado do corredor de uma vaga ("andar" aqui é cima/baixo do corredor, não o andar do prédio). */
+export function posicaoDaVaga(i: number, andar: AndarDef = TERREO): { x0: number; andar: 'cima' | 'baixo' } {
+  const inicio = andar.nucleo.lado === 'esquerda' ? CORE_W : 0;
+  return { x0: inicio + Math.floor(i / 2) * SALA_W, andar: i % 2 === 0 ? 'cima' : 'baixo' };
 }
 
 /**
  * Monta o prédio para as vagas dadas (`vagas[i]` = id do agente ou null). Puro: o mesmo `vagas` dá o mesmo prédio,
  * então dá para remontar a cada mudança sem perder nada (lugares e móveis têm ids estáveis).
  */
-export function montarPredio(vagas: readonly (AgenteId | null)[]): Predio {
-  const nCols = Math.max(2, Math.ceil(vagas.length / 2));
+export function montarPredio(
+  vagas: readonly (AgenteId | null)[], def: AndarDef = TERREO, ampliadas: Ampliacoes = {}, emObra: ReadonlySet<number> = new Set(),
+): Predio {
+  const nCols = colunasDeSalas(vagas, def);
   const cols = CORE_W + nCols * SALA_W;
+  const { nucleo } = def;
+  const xNucleo = nucleo.lado === 'esquerda' ? 0 : nCols * SALA_W;
+  const outroLado = nucleo.hall === 'cima' ? 'baixo' : 'cima';
+  // o térreo mantém os ids de sempre ('recepcao'); os outros andares têm 'hall'. Ids só precisam ser únicos no andar.
   const areas: Area[] = [
-    { id: 'recepcao', x0: 0, w: CORE_W, andar: 'cima', modelo: RECEPCAO, porta: [3, 9], placa: 'hubbia' },
-    { id: 'copa', x0: 0, w: CORE_W, andar: 'baixo', modelo: COPA, porta: [4, 9] },
+    { id: def.id === TERREO.id ? 'recepcao' : 'hall', x0: xNucleo, w: CORE_W, andar: nucleo.hall, modelo: nucleo.modeloHall,
+      porta: nucleo.modeloHall.porta ?? [6, 8], placa: def.placa, nucleo: 'hall' },
   ];
+  if (nucleo.copa) areas.push({ id: 'copa', x0: xNucleo, w: CORE_W, andar: outroLado, modelo: nucleo.copa, porta: nucleo.copa.porta ?? [6, 8], nucleo: 'copa' });
   for (let i = 0; i < nCols * 2; i++) {
-    const { x0, andar } = posicaoDaVaga(i);
+    const { x0, andar } = posicaoDaVaga(i, def);
     const dono = vagas[i] ?? null;
+    const ampliacao = vagas[i] ? undefined : ampliadas[i];
+    if (ampliacao && vagaDaAmpliacao(vagas, def, ampliacao, ampliadas) === i) {
+      const base = ampliacao === 'copa' ? nucleo.copa : SALAS[ampliacao];
+      if (base) {
+        // piso e parede da sala original (parece um ambiente só); móveis e lugares, os da ampliação
+        const ax = anexoDe(ampliacao);
+        const modelo: ModeloSala = { ...base, naParede: ax.naParede, chao: ax.chao, lugares: emObra.has(i) ? [] : ax.lugares, tapetes: ax.tapetes, porta: undefined };
+        // porta vazia: entra-se pela sala original
+        areas.push({ id: `${ampliacao}:anexo`, x0, w: SALA_W, andar, modelo, porta: [0, 0], dono: ampliacao === 'copa' ? undefined : ampliacao, vaga: i, anexoDe: ampliacao });
+        continue;
+      }
+    }
     if (dono) areas.push({ id: dono, x0, w: SALA_W, andar, modelo: SALAS[dono], porta: [6, 8], dono, vaga: i, placa: (agentePorId(dono)?.nome ?? dono).toLowerCase() });
     else areas.push({ id: `vaga-${i}`, x0, w: SALA_W, andar, modelo: VAGA, porta: [6, 8], vaga: i, livre: true, placa: 'vaga' });
   }
@@ -126,9 +171,22 @@ export function montarPredio(vagas: readonly (AgenteId | null)[]): Predio {
   const naParede: Movel[] = [];
   const chao: Movel[] = [];
   const lugares: Lugar[] = [];
+  const elevadores: Elevador[] = [];
   for (const a of areas) {
     a.modelo.chao.forEach((mm, i) => chao.push({ ...mm, area: a, ordem: i }));
-    a.modelo.naParede.forEach((mm, i) => naParede.push({ ...mm, area: a, ordem: i }));
+    a.modelo.naParede.forEach((mm, i) => {
+      const mv: Movel = { ...mm, area: a, ordem: i };
+      if (mm.kind === 'elevator') {
+        // espera-se na frente da metade direita da porta (2 tiles), na primeira linha de piso
+        const an = andarDe(a);
+        mv.elevador = elevadores.length;
+        elevadores.push({
+          tile: [a.x0 + mm.lx + 1, an.piso], area: a.id,
+          rect: { x: (a.x0 + mm.lx) * TILE, y: an.face * TILE, w: 2 * TILE, h: (an.piso - an.face) * TILE },
+        });
+      }
+      naParede.push(mv);
+    });
     for (const l of a.modelo.lugares) {
       const [c, r] = mundo(a, l.lx, l.ly);
       if (l.sentado) {
@@ -165,11 +223,44 @@ export function montarPredio(vagas: readonly (AgenteId | null)[]): Predio {
   // Divisórias entre áreas vizinhas do mesmo andar (chave: "coluna da direita,linha").
   const divisorias = new Set<string>();
   for (const a of areas) {
-    if (a.x0 === 0) continue;
+    if (a.x0 === 0 || juntaDeAmpliacao(areas, a)) continue; // borda esquerda = parede externa; sala ampliada = sem parede no meio
     const an = andarDe(a);
     for (let r = an.face; r <= an.piso + an.linhas; r++) divisorias.add(`${a.x0},${r}`);
   }
-  return { cols, W: cols * TILE, areas, naParede, chao, lugares, andavel, divisorias };
+  return { andar: def, elevadores, cols, W: cols * TILE, areas, naParede, chao, lugares, andavel, divisorias };
+}
+
+/**
+ * Qual vaga uma ampliação ocupa, ou -1 se ela não cabe (vizinha ocupada, sala original fora do andar). Ampliação é só
+ * para os lados, do mesmo lado do corredor: a de um agente na coluna vizinha à sala dele; a da copa na coluna de salas
+ * encostada no núcleo. Guardada em `ampliadas`, a vaga só vale se continua coerente (dado salvo velho não quebra nada).
+ */
+export function vagaDaAmpliacao(vagas: readonly (AgenteId | null)[], def: AndarDef, dono: AgenteId | 'copa', ampliadas: Ampliacoes): number {
+  const salvo = Object.entries(ampliadas).find(([, d]) => d === dono);
+  if (!salvo) return -1;
+  const i = Number(salvo[0]);
+  return vizinhasPossiveis(vagas, def, dono).includes(i) && vagas[i] == null ? i : -1;
+}
+
+/** Vagas onde a ampliação de `dono` pode ficar (ignorando se estão livres). */
+export function vizinhasPossiveis(vagas: readonly (AgenteId | null)[], def: AndarDef, dono: AgenteId | 'copa'): number[] {
+  const nCols = colunasDeSalas(vagas, def);
+  if (dono === 'copa') {
+    if (!def.nucleo.copa) return [];
+    const col = def.nucleo.lado === 'esquerda' ? 0 : nCols - 1;
+    return [col * 2 + (def.nucleo.hall === 'cima' ? 1 : 0)];
+  }
+  const k = vagas.indexOf(dono);
+  if (k < 0) return [];
+  return [k - 2, k + 2].filter((i) => i >= 0 && i < nCols * 2);
+}
+
+/** A divisória à esquerda de `a` some quando `a` e a área à esquerda dele são as duas metades da mesma sala. */
+function juntaDeAmpliacao(areas: readonly Area[], a: Area): boolean {
+  const esq = areas.find((b) => b.andar === a.andar && b.x0 + b.w === a.x0);
+  if (!esq) return false;
+  const original = (x: Area) => x.anexoDe ?? (x.nucleo === 'copa' ? 'copa' : x.dono);
+  return (!!a.anexoDe || !!esq.anexoDe) && original(a) === original(esq);
 }
 
 /** Dá para ir do tile (c1, r1) ao vizinho (c2, r2) sem atravessar uma divisória? */
@@ -224,7 +315,8 @@ export interface EstadoCena {
   agora: Date;
   telas: Record<AreaId, ScreenMode>;
   luz: Record<AreaId, number>;
-  elevadores: [number, number];
+  /** Estado da porta de cada elevador do andar (na ordem de `Predio.elevadores`). */
+  elevadores: number[];
   obras: Map<number, Obra>;
   /** Vaga livre sob o cursor (destaque). */
   vagaSob?: number;
@@ -254,7 +346,7 @@ function quedaDoMovel(mv: Movel, total: number, p: number): number | null {
 }
 
 function desenharItemParede(ctx: CanvasRenderingContext2D, mv: Movel, e: EstadoCena, dy: number): void {
-  const elev = mv.kind === 'elevator' ? e.elevadores[mv.lx < 3 ? 0 : 1] : 0;
+  const elev = mv.elevador !== undefined ? (e.elevadores[mv.elevador] ?? 0) : 0;
   const sp = art.furnitureSprites(mv.kind, mv.variant, elev, { seed: mv.seed }).base;
   const { x, y } = ancora(mv);
   const ox = x - sp.ax;
@@ -265,7 +357,7 @@ function desenharItemParede(ctx: CanvasRenderingContext2D, mv: Movel, e: EstadoC
   blit(ctx, sp, x, y, dy);
   if (mv.extra === 'quadro' && r?.board) art.drawBoard(ctx, { x: ox + r.board.x, y: oy + r.board.y, w: r.board.w, h: r.board.h }, a.modelo.quadro ?? [], e.t);
   if (mv.extra === 'relogio' && r?.face) art.drawClock(ctx, { x: ox + r.face.x, y: oy + r.face.y, w: r.face.w, h: r.face.h }, e.agora);
-  if (mv.extra === 'tv' && r?.tv) art.drawScreen(ctx, { x: ox + r.tv.x, y: oy + r.tv.y, w: r.tv.w, h: r.tv.h }, e.telas[a.id] ?? 'off', e.t, 7);
+  if (mv.extra === 'tv' && r?.tv) art.drawScreen(ctx, { x: ox + r.tv.x, y: oy + r.tv.y, w: r.tv.w, h: r.tv.h }, e.telas[a.anexoDe ?? a.id] ?? 'off', e.t, 7);
   if (mv.extra === 'placa' && r?.sign && a.placa) {
     const txt = a.livre && e.obras.has(a.vaga as number) ? 'em obra' : a.placa;
     const tw = pixelTextWidth(txt);
@@ -275,9 +367,11 @@ function desenharItemParede(ctx: CanvasRenderingContext2D, mv: Movel, e: EstadoC
 
 /** A segunda mesa mostra outra coisa que a TV: terminal no Norte e na sala de máquinas, documento nas outras. */
 function telaDaMesa(mv: Movel, e: EstadoCena): ScreenMode {
-  const modo = e.telas[mv.area.id];
+  // na metade nova de uma sala ampliada, a tela é a do dono
+  const id = mv.area.anexoDe ?? mv.area.id;
+  const modo = e.telas[id];
   if (!modo || modo === 'off' || modo === 'standby') return modo ?? 'off';
-  return mv.area.id === 'norte' || mv.area.id === 'motriz' ? 'terminal' : 'docs';
+  return id === 'norte' || id === 'motriz' ? 'terminal' : 'docs';
 }
 
 /** Fita de obra e poeira sobre a sala em construção ou desmontagem. */
@@ -320,7 +414,7 @@ export interface Divisoria {
 export function divisorias(p: Predio): Divisoria[] {
   const sulY = (ANDAR_CIMA.piso + ANDAR_CIMA.linhas) * TILE;
   return p.areas
-    .filter((a) => a.x0 > 0)
+    .filter((a) => a.x0 > 0 && !juntaDeAmpliacao(p.areas, a))
     .map((a) => {
       const an = andarDe(a);
       const y = an.face * TILE;
@@ -361,7 +455,7 @@ export function desenharPredio(ctx: CanvasRenderingContext2D, p: Predio, e: Esta
     const md = modeloVisivel(a);
     const o = { seed: i + 1, tint: md.tint, tint2: md.tint2 };
     art.drawFloor(ctx, md.piso, a.x0 * TILE, an.piso * TILE, a.w * TILE, an.linhas * TILE, o);
-    if (a.livre) return;
+    if (a.livre || a.anexoDe) return;
     const [p0, p1] = a.porta;
     if (a.andar === 'cima') art.drawFloor(ctx, md.piso, (a.x0 + p0) * TILE, (an.piso + an.linhas) * TILE, (p1 - p0) * TILE, TILE, o);
     else art.drawFloor(ctx, md.piso, (a.x0 + p0) * TILE, an.face * TILE, (p1 - p0) * TILE, (an.piso - an.face) * TILE, o);
@@ -374,7 +468,7 @@ export function desenharPredio(ctx: CanvasRenderingContext2D, p: Predio, e: Esta
   // Faces das paredes: em cima sem passagem (a porta é na parede sul); embaixo com o vão da porta (menos na vaga).
   for (const a of p.areas) {
     const an = andarDe(a);
-    const doorways = a.andar === 'baixo' && !a.livre ? [{ x: (a.x0 + a.porta[0]) * TILE, w: (a.porta[1] - a.porta[0]) * TILE }] : [];
+    const doorways = a.andar === 'baixo' && !a.livre && !a.anexoDe ? [{ x: (a.x0 + a.porta[0]) * TILE, w: (a.porta[1] - a.porta[0]) * TILE }] : [];
     art.drawWallFace(ctx, a.x0 * TILE, an.face * TILE, a.w * TILE, modeloVisivel(a).parede, { doorways });
   }
   for (const mv of p.naParede) {
@@ -409,7 +503,7 @@ export function desenharPredio(ctx: CanvasRenderingContext2D, p: Predio, e: Esta
   }
   const sulY = (ANDAR_CIMA.piso + ANDAR_CIMA.linhas) * TILE;
   for (const a of p.areas.filter((x) => x.andar === 'cima')) {
-    const doorways = a.livre ? [] : [{ x: (a.x0 + a.porta[0]) * TILE, w: (a.porta[1] - a.porta[0]) * TILE }];
+    const doorways = a.livre || a.anexoDe ? [] : [{ x: (a.x0 + a.porta[0]) * TILE, w: (a.porta[1] - a.porta[0]) * TILE }];
     const parede = modeloVisivel(a).parede;
     itens.push({ y: sulY + TILE, draw: () => art.drawSouthWall(ctx, a.x0 * TILE, sulY, a.w * TILE, parede, { doorways }) });
   }
@@ -453,8 +547,10 @@ export function desenharPredio(ctx: CanvasRenderingContext2D, p: Predio, e: Esta
 
   // o resto do pilar (tudo acima da parede sul) vai por cima, como sempre; a parte da parede sul já foi na ordenação
   for (const d of pilares) desenharDivisoria(ctx, d, { y: d.y, h: d.sul ? d.sul.y - d.y : d.h });
-  art.drawWallTop(ctx, 0, 0, 3, H, RECEPCAO.parede);
-  art.drawWallTop(ctx, W - 3, 0, 3, H, p.areas[p.areas.length - 1].modelo.parede);
+  // paredes externas na cor de quem encosta nelas (o núcleo pode estar de qualquer lado)
+  const naBorda = (x: number) => (p.areas.find((a) => a.x0 === x && a.andar === 'cima') ?? p.areas[0]).modelo.parede;
+  art.drawWallTop(ctx, 0, 0, 3, H, naBorda(0));
+  art.drawWallTop(ctx, W - 3, 0, 3, H, naBorda(Math.max(...p.areas.map((a) => a.x0))));
   art.drawSouthWall(ctx, 0, (ROWS - 1) * TILE, W, { base: '#cfd3da', trim: '#8a919c', pattern: 'brick', exterior: true });
 
   ceu(ctx, W, e.hora);

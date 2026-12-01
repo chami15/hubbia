@@ -24,9 +24,10 @@ describe('modelos de sala', () => {
 })
 
 describe('montagem do prédio', () => {
-  it('cresce de duas em duas vagas e mantém a recepção e a copa', () => {
-    const p = montarPredio(['cifra', 'vita', 'agenda', 'norte', 'motriz', null])
-    expect(p.areas.map((a) => a.id)).toEqual(['recepcao', 'copa', 'cifra', 'vita', 'agenda', 'norte', 'motriz', 'vaga-5'])
+  it('o andar tem sempre as 6 salas (as livres viram vaga) e mantém a recepção e a copa', () => {
+    // decisão do chefe (2026-11-12): todo andar com a mesma disposição, 6 salas; antes o térreo crescia de 2 em 2
+    const p = montarPredio(['cifra', 'vita', 'agenda', 'norte'])
+    expect(p.areas.map((a) => a.id)).toEqual(['recepcao', 'copa', 'cifra', 'vita', 'agenda', 'norte', 'vaga-4', 'vaga-5'])
     expect(p.cols).toBe(12 + 3 * 14)
   })
 

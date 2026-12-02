@@ -1,0 +1,25 @@
+# Site público do hubbia em hubbia.ia.br: só a política de privacidade (/privacidade e /privacy), SEM senha.
+# Antes de subir: python3 deploy/site/gerar.py (gera deploy/site/saida). Passo a passo: docs/deploy-vps.md.
+# Sem porta publicada: o Traefik da VPS (network_mode: host) chega no container pela rede "hubbia".
+name: hubbia-site
+
+services:
+  web:
+    image: nginx:1.27-alpine
+    container_name: hubbia-site
+    restart: unless-stopped
+    volumes:
+      - ./saida:/usr/share/nginx/html:ro
+      - ./nginx.conf:/etc/nginx/conf.d/default.conf:ro
+    networks: [hubbia]
+    labels:
+      - traefik.enable=true
+      - traefik.docker.network=hubbia
+      - traefik.http.routers.hubbia-site.rule=Host(`hubbia.ia.br`) || Host(`www.hubbia.ia.br`)
+      - traefik.http.routers.hubbia-site.entrypoints=websecure
+      - traefik.http.routers.hubbia-site.tls.certresolver=letsencrypt
+      - traefik.http.services.hubbia-site.loadbalancer.server.port=80
+
+networks:
+  hubbia:
+    external: true

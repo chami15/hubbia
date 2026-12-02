@@ -1,6 +1,11 @@
-# VPS do produto de teste (docs/deploy-vps.md): só o Postgres compartilhado mora aqui. Um banco por testador dentro
-# dele; os backends de cada um sobem pelo deploy/criar-testador.sh (um container por pessoa, porta própria).
-# O Caddy roda no host (apt), não aqui: o script edita o Caddyfile e recarrega sem derrubar ninguém.
+# Postgres do hubbia (docs/deploy-vps.md): só do hubbia, nunca o do acervo. Um banco e um usuário por testador dentro
+# dele, criados pelo criar-testador.sh.
+#
+# NENHUMA porta publicada: a VPS já tem o Traefik em 80/443 e outros projetos (traefik, n8n-a9qd, acervo) que não são
+# nossos. Os backends chegam no banco pela rede Docker "hubbia"; o chefe entra por `docker exec -it hubbia-db psql -U hub`.
+# `name:` fixo: sem ele o projeto se chamaria "deploy" (nome da pasta) e poderia colidir com outro projeto da VPS.
+name: hubbia-db
+
 services:
   db:
     image: postgres:16
@@ -10,12 +15,11 @@ services:
       POSTGRES_USER: hub
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?defina POSTGRES_PASSWORD em deploy/.env}
       POSTGRES_DB: postgres
-    # só a própria máquina enxerga o banco; os backends entram pela rede "hubbia"
-    ports:
-      - "127.0.0.1:5432:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
     networks: [hubbia]
+    labels:
+      - traefik.enable=false
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U hub"]
       interval: 5s

@@ -25,7 +25,7 @@ O prédio é a imersão, os agentes são a utilidade. Um não vai sem o outro.
 
 ## Infra do teste
 - VPS Hostinger KVM 2 (você + 5 a 10 testadores); kit em deploy/ e passo a passo em docs/deploy-vps.md. O chefe faz o deploy manualmente.
-- Um Postgres com um banco por pessoa; um backend por pessoa; Caddy com HTTPS e senha por subdomínio.
+- Um Postgres com um banco por pessoa; um backend por pessoa; Traefik (o que já roda na VPS) com HTTPS e senha por subdomínio, por labels. (Era Caddy até 02/12/2026.)
 - Domínio: hubbia.com.br (registro.br) para o BR e talvez hubbia.dev para fora. Evitar domínios baratos só no 1º ano (.tech, .digital, .sbs, .online, .site).
 - Chave da OpenAI do chefe, com limite de gasto mensal no painel da OpenAI. Backup diário com pg_dump.
 

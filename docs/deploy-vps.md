@@ -1,162 +1,207 @@
-# Deploy numa VPS (produto de teste)
+# Deploy na VPS (produto de teste)
 
 Como pôr o hubbia no ar para testadores, cada um com a própria Pauta. Decisões do produto: `docs/produto-comercial.md`.
+O deploy é feito pelo chefe, por SSH (o conector da Hostinger não abre terminal).
 
-> **Estado:** os arquivos (`deploy/`, `backend/Dockerfile`) foram escritos e checados com `bash -n`, `shellcheck` e uma
-> execução do `criar-testador.sh` com `docker`/`caddy`/`systemctl` **falsos** (fluxo, travas e Caddyfile gerado).
-> **Nada disto rodou numa VPS de verdade.** Na primeira vez, acompanhe passo a passo.
+> **Estado:** os scripts de `deploy/` são testados com `docker` falso (`backend/tests/test_deploy.py`): labels geradas,
+> nenhuma porta publicada, nada tocando projetos alheios, travas e orçamento. **Docker, Traefik, certificado e DNS de
+> verdade só se provam na VPS.** Na primeira vez, acompanhe passo a passo.
+
+## A VPS não é só nossa (leia antes de qualquer comando)
+
+A VPS (Hostinger KVM 2, Ubuntu 24.04, IP `187.77.227.189`) já roda:
+
+| Projeto | O que é | O que o hubbia faz com ele |
+|---|---|---|
+| `traefik` | O proxy em `network_mode: host`, dono das portas 80 e 443, com o certresolver `letsencrypt` | **Nada.** Só usa: o hubbia se pendura nele por labels |
+| `n8n-a9qd` | O n8n do chefe, atrás do Traefik | **Nada** |
+| `acervo` | Outro projeto, com o próprio Postgres | **Nada.** O hubbia tem Postgres próprio |
+
+Regras que os scripts seguem e que valem para qualquer comando à mão:
+- **Nunca** parar, recriar, reconfigurar nem dar `docker compose down` em `traefik`, `n8n-a9qd` ou `acervo`.
+- **Nada do hubbia publica porta** (`ports:`), nem 80/443, nem outra. Tudo entra pelo Traefik, por labels.
+- Todo projeto do hubbia tem nome próprio (`name: hubbia-...`), nunca o nome da pasta.
+
+### Checklist antes de subir (e depois de cada mudança)
+
+```bash
+docker ps --format '{{.Names}}  {{.Status}}'
+```
+
+Confira que `traefik` e o container do n8n aparecem como `Up` **antes** de começar e **depois** de terminar. O
+`criar-testador.sh` e o `atualizar.sh` fazem essa conferência sozinhos e o primeiro se recusa a seguir sem Traefik.
 
 ## Como fica
 
 ```
-                     ┌──────────── VPS Ubuntu ────────────────────────────────────────────┐
-ana.seudominio  ──►  │ Caddy (host, :443, HTTPS automático + senha por subdomínio)         │
-joao.seudominio ──►  │   /api/*  → 127.0.0.1:8101 (backend da Ana, container hubbia-ana)   │
-                     │   /*      → /srv/hubbia/ana (frontend estático da Ana)               │
-                     │   ... um bloco por testador                                          │
-                     │                                                                      │
-                     │ Postgres (container hubbia-db, só 127.0.0.1)                         │
-                     │   hubbia_ana, hubbia_joao, ... um banco por pessoa                   │
-                     └──────────────────────────────────────────────────────────────────────┘
+                         ┌──────────────────────── VPS ────────────────────────────────────┐
+hubbia.ia.br        ──►  │ Traefik (já existente, :443)                                     │
+ana.hubbia.ia.br    ──►  │   hubbia.ia.br          → hubbia-site (nginx, política, sem senha)│
+bia.hubbia.ia.br    ──►  │   ana.hubbia.ia.br      → hubbia-ana-web (nginx, COM senha)       │
+                         │                              ├ /      → app estático (build único)  │
+                         │                              └ /api/  → hubbia-ana-api (backend)    │
+                         │                                            │                      │
+                         │   rede Docker "hubbia" ── hubbia-db (Postgres só do hubbia)        │
+                         │                            hubbia_ana, hubbia_bia: banco e usuário │
+                         │                            próprios por testador                   │
+                         └──────────────────────────────────────────────────────────────────┘
 ```
 
-- **Um backend por pessoa, porta própria** (8101, 8102...), só em `127.0.0.1`: o Caddy é a única porta aberta.
-  Cada um com o próprio `.env` em `deploy/testadores/<nome>.env`: banco, `AGENTES_ATIVOS=pauta`, `CORS_ORIGINS`, chave da OpenAI e teto do dia.
-- **A API mora no mesmo endereço do site** (`https://ana.seudominio/api`). Por quê: com basic auth, chamada para outro
-  domínio precisaria de CORS com credencial e o navegador pediria a senha de novo. No mesmo endereço, a senha do site
-  vale para a API e o CORS nem entra em jogo (fica configurado mesmo assim). O Caddy tira o `/api` antes de passar ao backend.
-- **Frontend estático por pessoa**, compilado com o `VITE_API_URL` dela. (Como a API é sempre `/api` no próprio domínio,
-  daria para ter um build só para todos com `VITE_API_URL=/api`; ficou um por pessoa porque foi o combinado. Mudar é trocar uma linha do script.)
-- **Sem dado do chefe:** o banco do testador nasce com `python -m scripts.seed --vazio` (só o chefe genérico "Você", a Pauta e as três frentes iniciais).
+- **Um compose por testador** (`deploy/testadores/<nome>/`, gerado e fora do git), com dois containers: `api` (o
+  backend, `AGENTES_ATIVOS=pauta`) e `web` (nginx com o app e o `/api` → `api`). Só o `web` tem labels do Traefik.
+- **Senha por subdomínio:** middleware `basicauth` do Traefik, com hash bcrypt (o `$` do hash vai como `$$` no compose).
+  A API fica no mesmo endereço do site (`/api`), então a senha vale para ela também.
+- **Banco por testador, com usuário próprio:** dono só do banco dele, e `CONNECT` revogado para os outros. Ninguém
+  usa o superusuário `hub` fora o chefe.
+- **Política de privacidade pública** em `hubbia.ia.br/privacidade` e `/privacy`, sem senha (`deploy/site/`).
+- **Sem dado do chefe:** cada banco nasce do `seed --vazio` (o chefe genérico "Você", a Pauta, as três frentes e as três
+  tarefas de exemplo, marcadas e apagáveis).
 
-## 1. Preparar a VPS (uma vez)
+## 1. DNS (registro.br)
 
-Ubuntu 22.04 ou 24.04, 2 GB de RAM dão para uns 10 testadores (cada backend ~120 MB).
+No painel do registro.br, em `hubbia.ia.br` → DNS → editar zona, crie dois registros `A`:
 
-```bash
-apt update && apt install -y git curl openssl docker.io docker-compose-v2 debian-keyring debian-archive-keyring apt-transport-https
-```
+| Nome | Tipo | Valor |
+|---|---|---|
+| `hubbia.ia.br` (o próprio domínio, "@") | A | `187.77.227.189` |
+| `*.hubbia.ia.br` (curinga, todos os testadores) | A | `187.77.227.189` |
 
-Caddy (repositório oficial, para vir uma versão com `basic_auth`, 2.8 ou mais nova):
+Confira (pode levar de minutos a horas): `dig +short ana.hubbia.ia.br` tem de responder `187.77.227.189`. O
+certificado de cada subdomínio sai sozinho no primeiro acesso, pelo `letsencrypt` do Traefik (desafio HTTP na porta 80,
+que é dele). Riscos do domínio em si (anuidade, whois): `docs/dominio-registro-br.md`.
 
-```bash
-curl -1sLf 'https://dl.cloudsmith.io/public/caddy/stable/gpg.key' | gpg --dearmor -o /usr/share/keyrings/caddy-stable-archive-keyring.gpg
-```
+## 2. Preparar (uma vez)
 
-```bash
-curl -1sLf 'https://dl.cloudsmith.io/public/caddy/stable/debian.deb.txt' | tee /etc/apt/sources.list.d/caddy-stable.list
-```
-
-```bash
-apt update && apt install -y caddy
-```
-
-Firewall: só SSH, 80 (o Caddy precisa para emitir o certificado) e 443.
-
-```bash
-ufw allow OpenSSH && ufw allow 80 && ufw allow 443 && ufw enable
-```
-
-Código e configuração:
+Acesso ao servidor só por chave SSH (a política de privacidade promete isso). Docker e o plugin compose já existem na VPS
+(o Traefik e o n8n rodam neles).
 
 ```bash
 git clone https://github.com/chami15/hubbia.git /opt/hubbia
 ```
 
 ```bash
-cd /opt/hubbia && git checkout feat/produto-teste && cp deploy/.env.example deploy/.env
+cd /opt/hubbia && git checkout feat/produto-teste && cp deploy/.env.example deploy/.env && chmod 600 deploy/.env
 ```
 
-Edite `deploy/.env`: `POSTGRES_PASSWORD` (gere com `openssl rand -hex 24`; só letras e números, porque vai dentro da URL do banco), `DOMINIO`,
-`OPENAI_API_KEY` (padrão) e `ORCAMENTO_DIARIO_USD`.
+Edite `deploy/.env`: `POSTGRES_PASSWORD` (gere com `openssl rand -hex 24`), `DOMINIO=hubbia.ia.br`, `OPENAI_API_KEY`
+(a do chefe, com limite mensal: seção 3) e `ORCAMENTO_DIARIO_USD` (padrão `0.40`).
 
-Suba o Postgres:
+Suba o Postgres do hubbia (cria também a rede `hubbia`):
 
 ```bash
 docker compose -f deploy/docker-compose.yml --env-file deploy/.env up -d
 ```
 
-**DNS:** um registro `A` curinga `*.seudominio` apontando para o IP da VPS (ou um `A` por testador). O certificado de cada
-subdomínio sai sozinho no primeiro acesso.
-
-## 2. Limite de gasto na OpenAI (antes do primeiro testador)
-
-Duas travas, nesta ordem:
-
-1. **Na OpenAI** (a que vale de verdade): em platform.openai.com, crie um **project por testador** (ou um "hubbia-teste" para todos),
-   ponha um **limite mensal de gasto** no project e gere a chave dentro dele. Passe a chave como 3º argumento do script.
-   Ative também o limite da organização inteira (Settings → Limits) como teto geral.
-2. **No hubbia:** `ORCAMENTO_DIARIO_USD` por testador. O app para de chamar o LLM quando o gasto do dia (tabela `tick_execucoes`) bate o teto.
-   É uma estimativa (preços em `config.py`, conferir), por isso a trava 1 é a que manda.
-
-A Pauta só gasta com clique (organizar, sugestão, clarear a vista, atualizar contexto) ou com o tick (manual ou o "auto", que respeita expediente e teto).
-
-## 3. Criar um testador
+Suba a política de privacidade pública. Antes, preencha os campos `[...]` dos dois arquivos
+(`docs/politica-de-privacidade.md` e `.en.md`); o gerador avisa o que faltou.
 
 ```bash
-cd /opt/hubbia && deploy/criar-testador.sh ana 8101 sk-proj-chave-so-da-ana
+python3 deploy/site/gerar.py && docker compose -f deploy/site/docker-compose.yml up -d
 ```
 
-O script, em ordem: confere nome, porta livre, Postgres de pé e que nada disso já existe → cria o banco `hubbia_ana` →
-escreve `deploy/testadores/ana.env` (permissão 600) → monta a imagem `hubbia-backend` → roda migrations + `seed --vazio` →
-sobe o container `hubbia-ana` em `127.0.0.1:8101` e confere `/agentes/ativos` → compila o frontend em `/srv/hubbia/ana` →
-acrescenta o bloco no Caddyfile (com backup `Caddyfile.antes-de-ana`), valida e recarrega o Caddy.
-No fim mostra **usuário e senha uma vez só** (só o hash fica no Caddyfile). Mande para a pessoa por um canal privado.
+Confira: `https://hubbia.ia.br/privacidade` abre sem senha.
 
-Se algo falhar no meio, o script para e diz onde. O que ele já criou fica criado (banco, container); veja "Remover" para limpar e rodar de novo.
+## 3. Orçamento: a conta do pior caso
 
-## 4. Backup diário
+Duas travas, nesta ordem de importância:
 
-`deploy/backup.sh` faz `pg_dump -Fc` de cada banco `hubbia_*` em `/var/backups/hubbia/`, um arquivo por dia, e apaga os de mais de 14 dias.
+1. **No painel da OpenAI (a que vale de verdade):** em platform.openai.com, ponha um **limite de gasto mensal** no
+   projeto da chave (e um alerta antes dele). É ele que garante que a conta não passa do combinado, aconteça o que
+   acontecer no código.
+2. **No hubbia:** cada testador tem teto diário (`ORCAMENTO_DIARIO_USD`, padrão **0,40 USD**; outro valor por pessoa com
+   `--orcamento`). Bateu, a IA daquele testador para até o dia seguinte; o resto do app continua.
+
+Pior caso por mês, se **todo mundo** bater o teto **todo dia**:
+
+| Testadores | Conta (0,40 × 30 × testadores) | Pior caso |
+|---|---|---|
+| 1 (o chefe) | 0,40 × 30 × 1 | 12 USD |
+| 5 | 0,40 × 30 × 5 | 60 USD |
+| 10 | 0,40 × 30 × 10 | 120 USD |
+
+Na prática a Pauta usa o modelo barato e só gasta quando a pessoa aperta "organizar" (ou no tick), então o gasto real
+deve ficar muito abaixo disso. Ponha o limite da OpenAI no que você aceita perder num mês ruim, não no pior caso: o
+teto diário do app é a segunda barreira.
+
+## 4. Criar um testador
+
+```bash
+cd /opt/hubbia && deploy/criar-testador.sh ana
+```
+
+Opções: `--orcamento 0.25` (teto diário só desta pessoa) e `--chave sk-...` (chave própria). Nome em minúsculas, números
+e hífen; `www`, `api`, `traefik`, `n8n` e `acervo` são reservados.
+
+O script, em ordem: confere que o Traefik está de pé, que a rede e o Postgres do hubbia existem e que o testador é novo
+→ cria banco e usuário só dele → escreve `deploy/testadores/ana/backend.env` (permissão 600) → monta a imagem do backend
+→ faz o build do frontend (uma vez só; os próximos reaproveitam) → gera a senha, o `nginx.conf` e o `docker-compose.yml`
+com as labels → roda migrations e `seed --vazio` → sobe `hubbia-ana` e espera o backend responder → confere de novo
+traefik e n8n. No fim mostra **usuário e senha uma vez só**. Mande por um canal privado.
+
+Se falhar no meio, ele para e diz onde. O que já criou fica criado; veja "Remover" para limpar e rodar de novo.
+
+## 5. Métricas, feedbacks e backup
+
+Uso de todos os testadores num CSV (só números, nunca texto; a métrica do teste é "ainda usa depois de 2 semanas?"):
+
+```bash
+deploy/metricas.sh > metricas.csv
+```
+
+Feedbacks novos de todos (`--marcar` marca como lidos os que imprimiu):
+
+```bash
+deploy/feedbacks.sh --marcar
+```
+
+Backup diário de cada banco `hubbia_*` em `/var/backups/hubbia/`, guardado por **no máximo 7 dias** (o que a política
+promete):
 
 ```bash
 (crontab -l 2>/dev/null; echo '17 4 * * * /opt/hubbia/deploy/backup.sh >> /var/log/hubbia-backup.log 2>&1') | crontab -
 ```
 
-Backup na mesma máquina não protege de perder a VPS: copie `/var/backups/hubbia` para fora (rclone para um bucket, ou o snapshot do provedor).
-Restaurar um banco:
+Backup na mesma máquina não protege de perder a VPS: copie `/var/backups/hubbia` para fora (snapshot do provedor ou
+rclone), respeitando os mesmos 7 dias. Restaurar um banco:
 
 ```bash
 docker exec -i hubbia-db pg_restore -U hub -d hubbia_ana --clean --if-exists < /var/backups/hubbia/hubbia_ana-2026-12-01.dump
 ```
 
-## 5. Atualizar o código de todos
+## 6. Atualizar o código de todos
 
 ```bash
-cd /opt/hubbia && git pull && docker build -t hubbia-backend backend
+cd /opt/hubbia && git pull && deploy/atualizar.sh
 ```
 
-Para cada testador: migrations, recriar o container e recompilar o frontend (o script de criar não serve aqui porque recusa quem já existe):
+Monta a imagem e o build novos, roda as migrations de cada banco e recria **só** os containers `api` dos projetos
+`hubbia-*`. O nginx de cada um passa a servir o build novo sozinho (a pasta é a mesma). Confere traefik e n8n no fim.
+
+## 7. Remover um testador
+
+Faça um último backup se a pessoa pode querer os dados (a política dá até 30 dias depois do fim do teste).
 
 ```bash
-docker run --rm --network hubbia --env-file deploy/testadores/ana.env hubbia-backend python -m scripts.migrate
+docker compose -p hubbia-ana -f deploy/testadores/ana/docker-compose.yml down
 ```
 
 ```bash
-docker rm -f hubbia-ana && docker run -d --name hubbia-ana --restart unless-stopped --network hubbia --env-file deploy/testadores/ana.env -p 127.0.0.1:8101:8000 hubbia-backend
+docker exec hubbia-db psql -U hub -d postgres -c 'DROP DATABASE "hubbia_ana"' -c 'DROP ROLE "hubbia_ana"'
 ```
 
 ```bash
-docker run --rm -v /opt/hubbia/frontend:/app -v /srv/hubbia/ana:/saida -w /app -e VITE_API_URL=https://ana.seudominio/api node:22-slim sh -c "npm ci --silent && npx vite build --outDir /saida --emptyOutDir"
+rm -rf deploy/testadores/ana
 ```
 
-(Com mais de três testadores vale um `atualizar-todos.sh`; ficou de fora por não ter sido pedido.)
-
-## 6. Remover um testador
-
-```bash
-docker rm -f hubbia-ana && docker exec hubbia-db psql -U hub -d postgres -c 'DROP DATABASE "hubbia_ana"'
-```
-
-Depois apague `deploy/testadores/ana.env`, `/srv/hubbia/ana`, o bloco `ana.seudominio { ... }` do `/etc/caddy/Caddyfile` e rode `systemctl reload caddy`.
-Faça um último backup antes do `DROP` se a pessoa pode querer os dados.
+O `down` usa `-p hubbia-ana`: confira o nome antes de apertar Enter, para nunca derrubar outro projeto.
 
 ## Problemas comuns
 
 | Sintoma | Onde olhar |
 |---|---|
-| Site pede senha e depois dá 502 nas chamadas | `docker logs hubbia-ana` (backend caiu? `.env` errado?) |
-| Certificado não sai | DNS do subdomínio ainda não aponta para a VPS; porta 80 fechada; `journalctl -u caddy` |
-| "Não consegui usar o modelo de IA" no painel | chave da OpenAI inválida ou sem saldo no project |
-| Backend não sobe com erro de `AGENTES_ATIVOS` | nome de agente errado no `.env` dele (de propósito: o backend recusa subir) |
-| Painel abre mas não lista frentes | migrations não rodaram: rode o `scripts.migrate` do passo 5 |
+| 404 do Traefik no subdomínio | `docker ps` mostra `hubbia-ana-web`? Labels: `docker inspect hubbia-ana-web`; o Traefik vê a rede `hubbia`? |
+| Pede senha e depois 502 nas chamadas | `docker logs hubbia-ana-api` (backend caiu? `.env` errado?) |
+| Certificado não sai | DNS ainda não aponta para a VPS (`dig +short ana.hubbia.ia.br`); logs do Traefik (só ler, nunca reiniciar sem o chefe) |
+| "Não consegui usar o modelo de IA" no painel | chave da OpenAI inválida, sem saldo ou acima do limite mensal |
+| "O orçamento de IA de hoje acabou" | o teto diário daquele testador bateu; volta amanhã (ou `--orcamento` maior ao recriar) |
+| Backend não sobe com erro de `AGENTES_ATIVOS` ou `ORCAMENTO_DIARIO_POR_AGENTE` | valor errado no `backend.env` dele (de propósito: o backend recusa subir) |

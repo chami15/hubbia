@@ -46,7 +46,7 @@ em duas etapas no painel, se oferecida.
   servidores DNS de outro provedor. Para o teste, o DNS do registro.br basta: criar o registro `A` curinga
   `*.hubbia.ia.br` (e um `A` para `hubbia.ia.br`) com o IP da VPS, como pede o `docs/deploy-vps.md`.
 - **O conteúdo é responsabilidade do titular** (cláusula quarta, II e VI): tudo o que roda em `*.hubbia.ia.br`, incluindo
-  as cópias dos testadores, responde no nome do titular. Mais um motivo para a senha por subdomínio no Caddy.
+  as cópias dos testadores, responde no nome do titular. Mais um motivo para a senha por subdomínio no Traefik.
 - **Não copiar nem revender dados do whois** do registro.br (cláusula quarta, X).
 
 ## Disputas

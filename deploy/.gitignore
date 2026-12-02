@@ -1,3 +1,5 @@
-# segredos e o que o criar-testador.sh gera na VPS (um .env por pessoa, com chave e senha do banco)
+# segredos e o que os scripts geram na VPS: o .env do chefe e, por testador, o .env do backend (chave da OpenAI e
+# senha do banco) e o compose com o hash da senha do site
 .env
 testadores/
+build/

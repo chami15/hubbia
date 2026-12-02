@@ -56,7 +56,7 @@ Só os serviços necessários para o hubbia existir, cada um usando os dados ape
 
 | Serviço | Para quê | Onde |
 |---|---|---|
-| Hostinger | Servidor onde o hubbia roda | [PAÍS DO DATACENTER DA VPS] |
+| Hostinger | Servidor onde o hubbia roda | Brasil (Campinas, SP) |
 | OpenAI | Organizar o que você escreve (seção 3) | Estados Unidos |
 | Google (Forms e Planilhas) | Lista de espera | Conforme a política do Google |
 

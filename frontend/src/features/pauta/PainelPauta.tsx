@@ -95,7 +95,8 @@ function Despejo({ tarefaId, avisar }: { tarefaId?: number; avisar: Avisar }) {
     )
   }
   return (
-    <div style={{ background: COR, clipPath: degraus(2), padding: 2 }}>
+    // data-tutorial: âncora estável do tutorial de primeira visita (features/tutorial), independente do layout
+    <div data-tutorial="despejo" style={{ background: COR, clipPath: degraus(2), padding: 2 }}>
       <div style={{ background: 'var(--deck)', clipPath: degraus(2), padding: 8, display: 'flex', gap: 8, alignItems: 'flex-end' }}>
         <Icone nome="postit" escala={2.5} />
         <textarea
@@ -129,6 +130,7 @@ function Fila({ avisar }: { avisar: Avisar }) {
     <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: 13, color: 'var(--ink-dim)', flexWrap: 'wrap' }}>
         <span>{novas === 0 ? 'Nada esperando organização.' : `${novas} texto${novas > 1 ? 's' : ''} esperando organização.`}</span>
+        <span data-tutorial="organizar" style={{ display: 'inline-flex' }}>
         <Botao
           pequeno
           onClick={() =>
@@ -142,6 +144,7 @@ function Fila({ avisar }: { avisar: Avisar }) {
         >
           {organizar.isPending ? 'organizando…' : 'organizar agora'}
         </Botao>
+        </span>
         {falhas > 0 && (
           <button type="button" onClick={() => setVerFalhas((v) => !v)} style={{ background: 'none', border: 0, padding: 0, cursor: 'pointer', color: 'var(--danger)', fontFamily: FONTE, fontSize: 13, textDecoration: 'underline' }}>
             {falhas} com erro

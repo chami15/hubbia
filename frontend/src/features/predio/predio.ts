@@ -282,6 +282,16 @@ export function areaEm(p: Predio, x: number, y: number): Area | undefined {
   });
 }
 
+/** Retângulo (px de mundo) da sala de um agente no andar desenhado: o mesmo recorte que `areaEm` usa para o clique
+ *  (da face da parede até o fim do piso). O tutorial destaca a sala por aqui, não por posição de tela. */
+export function retanguloDaSala(p: Predio, dono: AgenteId): { x: number; y: number; w: number; h: number } | null {
+  const a = p.areas.find((x) => x.dono === dono);
+  if (!a) return null;
+  const an = andarDe(a);
+  const fim = an.piso + an.linhas + (a.andar === 'cima' ? 1 : 0);
+  return { x: a.x0 * TILE, y: an.face * TILE, w: a.w * TILE, h: (fim - an.face) * TILE };
+}
+
 export const mesaDe = (p: Predio, id: AgenteId): Lugar | undefined => p.lugares.find((l) => l.mesa === id);
 
 /** Âncora de mundo (px) de um móvel: centro inferior do footprint (chão) ou do trecho de parede. */

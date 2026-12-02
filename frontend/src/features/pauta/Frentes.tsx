@@ -20,7 +20,7 @@ export function Frentes({ aoAbrir, aoClarear, avisar }: { aoAbrir: (frenteId: nu
     <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
       <AvisoExemplos avisar={avisar} />
       <Rotulo>Frentes</Rotulo>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(160px, 1fr))', gap: 10 }}>
+      <div data-tutorial="frentes" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(160px, 1fr))', gap: 10 }}>
         {frentes?.map((f) => {
           const prazo = prazoEmPalavras(f.prazo_mais_proximo, hoje)
           return (

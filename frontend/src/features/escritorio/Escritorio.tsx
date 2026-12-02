@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { criarMundo, type Mundo } from '../predio/mundo'
 import { carregarDisposicao, salvarVagas } from '../predio/vagas'
 import { AGENTES, agentePorId, corCss, type AgenteId } from '../predio/agentes'
@@ -14,7 +14,7 @@ import { PainelDoAgente } from '../agentes/PainelDoAgente'
 import { PainelMensagens } from '../agentes/PainelMensagens'
 import { PainelConfiguracoes } from './PainelConfiguracoes'
 import { IconeAvancarTick, IconeConfiguracoes, IconeFeedback, IconeMensagens, IconePredio, IconeSalaDeMaquinas } from './icones'
-import { ModalFeedback } from '../feedback/ModalFeedback'
+import { aoMudarPainel, avancar as avancarTutorial, deveComecarSozinho, jaViu, marcarVisto, type EstadoTutorial } from '../tutorial/passos'
 import { painelDoContexto } from '../feedback/formulario'
 import { PainelSalaDeMaquinas } from './PainelSalaDeMaquinas'
 import { Toasts, useToasts } from './Toasts'
@@ -35,6 +35,10 @@ import { personalidadeDe } from '../predio/personalidade'
 import { planejarEncontros } from '../predio/encontros'
 import { afinidadesDoServidor } from '../predio/relacoes'
 import type { RodadaProcessada } from '../../types/interacao'
+
+// chunks próprios: o modal e o tutorial só baixam quando aparecem (o tutorial traz as peças pixel da Pauta)
+const ModalFeedback = lazy(() => import('../feedback/ModalFeedback').then((m) => ({ default: m.ModalFeedback })))
+const Tutorial = lazy(() => import('../tutorial/Tutorial').then((m) => ({ default: m.Tutorial })))
 
 // A tela do hub: a barra do topo (marca, relógio simulado e as ações) e, embaixo, o PRÉDIO — cada agente na sua
 // sala, desenhado com a arte procedural do habblaud (features/predio). Clicar num agente (ou na sala dele) abre o
@@ -90,6 +94,19 @@ export function Escritorio() {
   // dele não existe, daria 404). `null` = todos, o hubbia de sempre. Ref para os callbacks do mundo, criados uma vez.
   const { pronto: ligadosProntos, ligados, chave: chaveLigados } = useLigados()
   const controlesDoTick = mostrarControlesDoTick(ligadosProntos, ligados)
+
+  // Tutorial de primeira visita (features/tutorial): começa sozinho uma vez no modo produto; "ver de novo" nas configurações.
+  const [tutorial, setTutorial] = useState<EstadoTutorial>(null)
+  const tutorialConferido = useRef(false) // StrictMode roda o efeito duas vezes em dev
+  useEffect(() => {
+    if (tutorialConferido.current || !ligadosProntos) return
+    tutorialConferido.current = true
+    if (deveComecarSozinho(ligados !== null, ligadosProntos, jaViu(armazenamento()))) setTutorial(0)
+  }, [ligadosProntos, ligados])
+  const encerrarTutorial = useCallback(() => {
+    marcarVisto(armazenamento())
+    setTutorial(null)
+  }, [])
   const ligadosRef = useRef<Ligados>(ligados)
   ligadosRef.current = ligados
 
@@ -282,6 +299,10 @@ export function Escritorio() {
     })
   }
 
+  // o passo da sala avança quando o painel da Pauta abre; fechar o painel no meio volta para a sala
+  const pautaAberta = painel?.tipo === 'agente' && painel.id === 'pauta'
+  useEffect(() => setTutorial((e) => aoMudarPainel(e, pautaAberta)), [pautaAberta])
+
   useEffect(() => {
     function aoTeclar(e: KeyboardEvent) {
       // Esc fecha o painel aberto — vale até dentro de campo de texto, que é onde a mão está quando se quer fechar
@@ -439,10 +460,30 @@ export function Escritorio() {
         {painel?.tipo === 'agente' && agentePorId(painel.id) && idLigado(painel.id, ligados) && <PainelDoAgente agenteId={painel.id} aoFechar={() => setPainel(null)} />}
         {painel?.tipo === 'mensagens' && <PainelMensagens aoFechar={() => setPainel(null)} />}
         {painel?.tipo === 'configuracoes' && (
-          <PainelConfiguracoes aoFechar={() => setPainel(null)} dryRunAtivo={dryRunAtivo} aoAlternarDryRun={aoAlternarDryRun} ultimoResultado={ultimoResultado} modoProduto={ligados !== null} />
+          <PainelConfiguracoes aoFechar={() => setPainel(null)} dryRunAtivo={dryRunAtivo} aoAlternarDryRun={aoAlternarDryRun} ultimoResultado={ultimoResultado} modoProduto={ligados !== null}
+            aoVerTutorial={() => {
+              setPainel(null)
+              setTutorial(0)
+            }}
+          />
         )}
         {painel?.tipo === 'maquinas' && idLigado('motriz', ligados) && <PainelSalaDeMaquinas aoFechar={() => setPainel(null)} />}
+        <Suspense fallback={null}>
         {feedbackAberto && <ModalFeedback painel={painelDoContexto(painel)} aoFechar={() => setFeedbackAberto(false)} />}
+        {tutorial !== null && !feedbackAberto && (
+          <Tutorial
+            passo={tutorial}
+            mundo={mundo}
+            aoAbrirPauta={() => abrirAgente('pauta')}
+            aoAvancar={() => {
+              const proximo = avancarTutorial(tutorial)
+              if (proximo === null) encerrarTutorial()
+              else setTutorial(proximo)
+            }}
+            aoPular={encerrarTutorial}
+          />
+        )}
+        </Suspense>
         {painel?.tipo === 'predio' && mundo && (
           <PainelPredio
             mundo={mundo}
@@ -506,4 +547,13 @@ function BotaoBarra({
       )}
     </button>
   )
+}
+
+/** localStorage pode lançar só de ser acessado (aba anônima em alguns navegadores): o tutorial trata a falha como "não viu". */
+function armazenamento(): Storage | undefined {
+  try {
+    return window.localStorage
+  } catch {
+    return undefined
+  }
 }

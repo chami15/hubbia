@@ -17,7 +17,7 @@ import {
   falarNoEdificio, mudarDeAndar, ondeAmpliar, passoEdificio, reduzir, resumoDoAndar, temEspaco, vagasDoEdificio, visitandoNoEdificio, visitarNoEdificio,
   type AmpliacoesPorAndar, type AndarVivo, type ResumoAgente, type VagasPorAndar,
 } from './edificio'
-import { H, areaEm, desenharPredio, lugaresInalcancaveis, type EstadoCena } from './predio'
+import { H, areaEm, desenharPredio, lugaresInalcancaveis, retanguloDaSala, type EstadoCena } from './predio'
 import { criarRelogio } from './relogio'
 import { pontoNaTela, temAtalho } from './atalho'
 import { ALTURA_LINHA, layoutBalao, textoParaBalao, type Encontro } from './encontros'
@@ -79,6 +79,8 @@ export interface Mundo {
   congelar: (id: AgenteId | null) => void
   /** Cabeça do agente em coordenada de tela (viewport), ou null se ele não está visível. Para ancorar HTML por cima do canvas. */
   ancora: (id: AgenteId) => { x: number; y: number; pe: number } | null
+  /** Sala do agente no andar visível, em coordenada de tela (viewport), ou null (outro andar, sem sala). Para o tutorial. */
+  salaNaTela: (id: AgenteId) => { x: number; y: number; w: number; h: number } | null
   /** Quem está no prédio agora (inclui quem está chegando ou saindo). */
   agentes: () => ResumoAgente[]
   vagas: () => VagasPorAndar
@@ -406,6 +408,14 @@ export function criarMundo(hospedeiro: HTMLElement, opcoes: OpcoesMundo): Mundo 
       const p = pontoNaTela(caixa, { W: predio.W, H }, { x: a.x, y: topo })
       // `pe`: da cabeça até logo abaixo dos pés, já na escala da tela (a bolha desce até aí quando não cabe em cima)
       return { ...p, pe: ((a.y + 4 - topo) / H) * caixa.height }
+    },
+    salaNaTela: (id) => {
+      const r = retanguloDaSala(predio, id)
+      if (!r) return null
+      const caixa = canvas.getBoundingClientRect()
+      const a = pontoNaTela(caixa, { W: predio.W, H }, { x: r.x, y: r.y })
+      const b = pontoNaTela(caixa, { W: predio.W, H }, { x: r.x + r.w, y: r.y + r.h })
+      return { x: a.x, y: a.y, w: b.x - a.x, h: b.y - a.y }
     },
     agentes: () => agentesDoEdificio(ed),
     vagas: () => vagasDoEdificio(ed),

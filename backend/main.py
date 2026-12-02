@@ -17,7 +17,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from openai import OpenAIError
 
-from routers import agenda, agentes, financeiro, infra, interacao, mensagens, norte, pauta, relogio, safra, saude, tick
+from routers import agenda, agentes, feedback, financeiro, infra, interacao, mensagens, norte, pauta, relogio, safra, saude, tick
 from config import settings
 from utils import agentes_ativos, orcamento
 from utils.connection import close_pool
@@ -41,7 +41,7 @@ _ROUTERS_DE_AGENTE = {
     "safra": safra.router,
 }
 # Do escritório, não de um agente: sempre montados. O tick e a interação filtram os agentes desligados por dentro.
-_ROUTERS_DO_ESCRITORIO = (agentes.router, mensagens.router, tick.router, interacao.router, relogio.router)
+_ROUTERS_DO_ESCRITORIO = (agentes.router, mensagens.router, tick.router, interacao.router, relogio.router, feedback.router)
 
 
 # Erro da OpenAI que escapa dos agentes (o caso real: sem OPENAI_API_KEY, o erro sai ao CRIAR o modelo, antes do try

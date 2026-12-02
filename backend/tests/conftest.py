@@ -45,6 +45,7 @@ _TABELAS = [
     # Safra. `safra_config` também: o resolver recria a linha com os padrões na primeira leitura
     "safra_caixinhas", "safra_compromissos", "safra_cartoes", "safra_objetivos", "safra_config",
     "safra_simulacoes", "safra_retiradas", "safra_relatorios",
+    "feedbacks",
 ]
 
 

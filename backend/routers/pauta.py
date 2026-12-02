@@ -9,6 +9,7 @@ from pydantic import BaseModel, Field
 
 from resolvers import pauta as resolver
 from resolvers import pauta_contexto as contexto
+from resolvers import pauta_exemplos as exemplos
 from resolvers import pauta_organizar as organizacao
 from resolvers import pauta_revisao as revisao
 from resolvers import pauta_sugestao as sugestao
@@ -85,6 +86,18 @@ def registrar_texto(corpo: TextoInput):
 @router.get("/textos/contagem")
 def contar_textos():
     return resolver.contar_textos()
+
+
+@router.get("/exemplos")
+def contar_exemplos():
+    """Quantas tarefas de exemplo existem (o painel mostra o aviso "isto é exemplo" com o botão de apagar)."""
+    return {"total": exemplos.contar()}
+
+
+@router.delete("/exemplos", status_code=204)
+def apagar_exemplos():
+    exemplos.apagar()
+    return Response(status_code=204)
 
 
 @router.get("/frentes")

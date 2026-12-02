@@ -5,7 +5,7 @@ RETURNING id;
 
 --QUERY: buscar_por_id
 -- `tudo_feito` é o "tudo feito, concluir?" do painel: conta pura, a Pauta nunca conclui sozinha.
-SELECT t.id, t.frente_id, f.nome AS frente, t.titulo, t.prazo, t.status, t.termos, t.contexto, t.origem,
+SELECT t.id, t.frente_id, f.nome AS frente, t.titulo, t.prazo, t.status, t.termos, t.contexto, t.origem, t.exemplo,
        t.criada_em, t.atualizada_em, t.ultimo_movimento_em, t.concluida_em, t.oculta, t.ocultada_em,
        count(c.id) AS itens_total,
        count(c.id) FILTER (WHERE c.feito) AS itens_feitos,
@@ -19,7 +19,7 @@ GROUP BY t.id, f.nome;
 --QUERY: listar_da_frente
 -- Nível 2 do painel. Abertas primeiro (prazo mais perto primeiro, sem prazo depois; empate: a mexida por último
 -- no topo), depois feitas e deixadas de lado (a mais recente primeiro). Ocultas só quando pedidas, e por último.
-SELECT t.id, t.titulo, t.prazo, t.status, t.oculta, t.ultimo_movimento_em, t.concluida_em,
+SELECT t.id, t.titulo, t.prazo, t.status, t.oculta, t.ultimo_movimento_em, t.concluida_em, t.exemplo,
        count(c.id) AS itens_total,
        count(c.id) FILTER (WHERE c.feito) AS itens_feitos,
        (t.status = 'aberta' AND count(c.id) > 0 AND bool_and(c.feito)) AS tudo_feito

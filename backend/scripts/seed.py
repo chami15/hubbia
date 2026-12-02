@@ -190,7 +190,11 @@ def main(vazio: bool = False) -> None:
     executar_query("frentes:inserir_iniciais_se_vazio", commit=True)
 
     if vazio:
-        print("Seed vazio OK (sem eventos do mundo, sem dado de uso).")
+        # exemplos da Pauta (inventados, marcados como exemplo): o testador vê o resultado antes de escrever o dele
+        if agentes_ativos.esta_ativo("pauta"):
+            from resolvers import pauta_exemplos
+            print(f"  exemplos da Pauta: {pauta_exemplos.criar()} criados.")
+        print("Seed vazio OK (sem eventos do mundo, sem dado de uso; só exemplos marcados).")
         return
 
     total_eventos = executar_query("eventos_mundo:contar")[0]["total"]

@@ -182,8 +182,10 @@ class TestNenhumLLMPorAgenteDesligado:
 
 
 class TestSeedVazio:
-    # tabelas que o seed vazio PODE preencher: estrutura do app, nada que o chefe escreveu
-    _PERMITIDAS = {"agentes", "relacionamentos", "frentes", "schema_migrations"}
+    # tabelas que o seed vazio PODE preencher: estrutura do app, nada que o chefe escreveu. As da Pauta só com os
+    # exemplos inventados e marcados (migration 026); o teste abaixo confere que não há linha fora disso.
+    _PERMITIDAS = {"agentes", "relacionamentos", "frentes", "schema_migrations",
+                   "tarefas", "anotacoes", "checklist_itens", "contexto_topicos"}
 
     def _tabelas_com_dado(self) -> dict[str, int]:
         from utils.db import Database
@@ -206,6 +208,10 @@ class TestSeedVazio:
         assert {a["especialidade"] for a in executar_query("agentes:listar")} == {"chefe", "pauta"}
         assert [f["nome"] for f in executar_query("frentes:listar_ativas")] == ["trabalho", "faculdade", "pessoal"]
         assert executar_query("eventos_mundo:contar")[0]["total"] == 0
+        from utils.db import Database
+        with Database() as conn:
+            conn.execute("SELECT (SELECT count(*) FROM tarefas WHERE NOT exemplo) + (SELECT count(*) FROM anotacoes WHERE NOT exemplo) AS n")
+            assert conn.fetchall()[0]["n"] == 0  # da Pauta, só exemplo
 
     def test_agentes_sem_dado_pessoal(self, produto):
         # o que vai na linha do agente é personagem, não a vida do chefe: nome do chefe é o genérico "Você"

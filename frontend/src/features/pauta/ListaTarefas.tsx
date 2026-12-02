@@ -57,6 +57,7 @@ function LinhaTarefa({ t, aoAbrir, avisar }: { t: TarefaResumo; aoAbrir: () => v
       <span style={{ flex: 1, minWidth: 0, fontSize: 15, textDecoration: t.status === 'feita' ? 'line-through' : undefined, color: terminada ? 'var(--ink-dim)' : 'var(--ink)' }}>
         {t.titulo}
       </span>
+      {t.exemplo && <span style={{ fontSize: 11, color: 'var(--ink-dim)', border: '1px dashed var(--ink-faint)', padding: '1px 6px' }}>exemplo</span>}
       {t.tudo_feito && <span style={{ fontSize: 12, color: 'var(--good)' }}>tudo feito</span>}
       {t.status === 'arquivada' && <span style={{ fontSize: 12, color: 'var(--ink-faint)' }}>deixada de lado</span>}
       {prazo && <span style={{ fontSize: 12, color: COR_PRAZO[prazo.tom], whiteSpace: 'nowrap' }}>{prazo.texto}</span>}

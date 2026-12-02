@@ -7,6 +7,13 @@ import type {
 
 export const listarFrentes = async (): Promise<Frente[]> => (await api.get<Frente[]>('/pauta/frentes')).data
 
+// tarefas de exemplo do testador novo (sem LLM): quantas há, e apagar todas de uma vez
+export const contarExemplos = async (): Promise<{ total: number }> => (await api.get('/pauta/exemplos')).data
+
+export const apagarExemplos = async (): Promise<void> => {
+  await api.delete('/pauta/exemplos')
+}
+
 // editar frentes: tudo sem LLM. Apagar é soft delete no backend; com tarefa aberta volta 409 com a frase para o chefe
 export const criarFrente = async (nome: string) => (await api.post('/pauta/frentes', { nome })).data
 

@@ -1,6 +1,7 @@
 // Nível 1: as frentes (cartões com ícone pixel), a porta para "clarear a vista" e o "editar frentes".
 import { useState } from 'react'
-import { useFrentes } from '../../hooks/usePauta'
+import { useApagarExemplos, useExemplos, useFrentes } from '../../hooks/usePauta'
+import { mensagemDeErro } from '../../api/client'
 import { EditarFrentes } from './EditarFrentes'
 import type { Avisar } from './PainelPauta'
 import { nomeDaFrente, prazoEmPalavras } from './logica'
@@ -17,6 +18,7 @@ export function Frentes({ aoAbrir, aoClarear, avisar }: { aoAbrir: (frenteId: nu
   const hoje = new Date()
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+      <AvisoExemplos avisar={avisar} />
       <Rotulo>Frentes</Rotulo>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(160px, 1fr))', gap: 10 }}>
         {frentes?.map((f) => {
@@ -41,6 +43,26 @@ export function Frentes({ aoAbrir, aoClarear, avisar }: { aoAbrir: (frenteId: nu
           editar frentes
         </Botao>
       </div>
+    </div>
+  )
+}
+
+/** Banco novo do testador vem com tarefas de exemplo (o "antes e depois" da Pauta). Aqui elas se apresentam e saem
+ *  com um clique; o que a pessoa escreveu nunca vai junto (o backend apaga só o que é exemplo). */
+function AvisoExemplos({ avisar }: { avisar: Avisar }) {
+  const { data } = useExemplos()
+  const apagar = useApagarExemplos()
+  if (!data?.total) return null
+  return (
+    <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', fontSize: 13, color: 'var(--ink-dim)', borderLeft: '2px dashed var(--pauta)', paddingLeft: 10 }}>
+      <span style={{ flex: 1, minWidth: 200 }}>
+        {data.total === 1 ? 'Tem 1 tarefa de exemplo' : `Tem ${data.total} tarefas de exemplo`} para você ver como a Pauta organiza. Abra uma para ver o texto
+        original e o resultado.
+      </span>
+      <Botao pequeno cor="var(--ink-dim)" desligado={apagar.isPending}
+        onClick={() => apagar.mutate(undefined, { onSuccess: () => avisar('Exemplos apagados.'), onError: (e) => avisar(mensagemDeErro(e), true) })}>
+        {apagar.isPending ? 'apagando…' : 'apagar exemplos'}
+      </Botao>
     </div>
   )
 }

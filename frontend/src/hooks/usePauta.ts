@@ -24,6 +24,8 @@ export const useFalhas = () => useQuery({ queryKey: [...RAIZ, 'falhas'], queryFn
 
 export const usePergunta = () => useQuery({ queryKey: [...RAIZ, 'pergunta'], queryFn: apiPauta.perguntaAtual })
 
+export const useExemplos = () => useQuery({ queryKey: [...RAIZ, 'exemplos'], queryFn: apiPauta.contarExemplos })
+
 export const useRevisao = () => useQuery({ queryKey: [...RAIZ, 'revisao'], queryFn: apiPauta.obterRevisao })
 
 /** Opções de toda mutação da Pauta (pura, testada em __testes__/usePauta.test.ts). */
@@ -64,3 +66,4 @@ export const useReordenarFrentes = () => useMutacaoPauta(apiPauta.reordenarFrent
 export const useApagarFrente = () => useMutacaoPauta(apiPauta.apagarFrente)
 export const useMoverTarefa = () =>
   useMutacaoPauta(({ id, frenteId }: { id: number; frenteId: number }) => apiPauta.atualizarTarefa(id, { frente_id: frenteId }))
+export const useApagarExemplos = () => useMutacaoPauta(apiPauta.apagarExemplos)

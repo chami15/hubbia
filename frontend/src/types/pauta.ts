@@ -22,6 +22,8 @@ export interface TarefaResumo {
   itens_total: number
   itens_feitos: number
   tudo_feito: boolean
+  // tarefa de exemplo do banco novo do testador (migration 026): etiqueta na tela, apagável de uma vez
+  exemplo?: boolean
 }
 
 export interface ItemChecklist {

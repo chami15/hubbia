@@ -7,13 +7,15 @@ import { PainelPredio } from '../predio/PainelPredio'
 import { IndicadorDeAndar, PainelElevador, PortasDoElevador } from '../predio/Elevador'
 import { useElevador } from '../predio/useElevador'
 import { statusNoPredio } from '../predio/status'
-import { idLigado, type Ligados } from '../predio/ativos'
+import { idLigado, mostrarControlesDoTick, type Ligados } from '../predio/ativos'
 import { vagaDoPredio } from '../predio/contrataSe'
 import { useLigados } from '../../hooks/useLigados'
 import { PainelDoAgente } from '../agentes/PainelDoAgente'
 import { PainelMensagens } from '../agentes/PainelMensagens'
 import { PainelConfiguracoes } from './PainelConfiguracoes'
-import { IconeAvancarTick, IconeConfiguracoes, IconeMensagens, IconePredio, IconeSalaDeMaquinas } from './icones'
+import { IconeAvancarTick, IconeConfiguracoes, IconeFeedback, IconeMensagens, IconePredio, IconeSalaDeMaquinas } from './icones'
+import { ModalFeedback } from '../feedback/ModalFeedback'
+import { painelDoContexto } from '../feedback/formulario'
 import { PainelSalaDeMaquinas } from './PainelSalaDeMaquinas'
 import { Toasts, useToasts } from './Toasts'
 import { useAvancarMundo, type ResultadoAvancoMundo } from '../../hooks/useMundo'
@@ -68,6 +70,8 @@ export function Escritorio() {
   const areaRef = useRef<HTMLElement>(null)
   // painel do elevador (clique num elevador do prédio ou no indicador de andar)
   const [elevadorAberto, setElevadorAberto] = useState(false)
+  // feedback: modal por cima de tudo, sem fechar o painel que estava aberto (é o contexto que vai junto)
+  const [feedbackAberto, setFeedbackAberto] = useState(false)
   const [dryRunAtivo, setDryRunAtivoState] = useState(dryRunEstaAtivo)
   // tick automático: SEMPRE começa desligado ao carregar a página (padrão seguro); só o chefe liga. Não é lembrado entre sessões.
   const [autoLigado, setAutoLigado] = useState(false)
@@ -85,6 +89,7 @@ export function Escritorio() {
   // Modo produto (GET /agentes/ativos): quem está desligado no backend não entra no prédio nem abre painel (o router
   // dele não existe, daria 404). `null` = todos, o hubbia de sempre. Ref para os callbacks do mundo, criados uma vez.
   const { pronto: ligadosProntos, ligados, chave: chaveLigados } = useLigados()
+  const controlesDoTick = mostrarControlesDoTick(ligadosProntos, ligados)
   const ligadosRef = useRef<Ligados>(ligados)
   ligadosRef.current = ligados
 
@@ -280,6 +285,11 @@ export function Escritorio() {
   useEffect(() => {
     function aoTeclar(e: KeyboardEvent) {
       // Esc fecha o painel aberto — vale até dentro de campo de texto, que é onde a mão está quando se quer fechar
+      // O modal de feedback fica por cima: o primeiro Esc fecha só ele, e o painel de baixo continua aberto.
+      if (e.key === 'Escape' && feedbackAberto) {
+        setFeedbackAberto(false)
+        return
+      }
       if (e.key === 'Escape' && (painel || atalho)) {
         setPainel(null)
         setAtalho(null)
@@ -287,7 +297,7 @@ export function Escritorio() {
     }
     window.addEventListener('keydown', aoTeclar)
     return () => window.removeEventListener('keydown', aoTeclar)
-  }, [painel, atalho])
+  }, [painel, atalho, feedbackAberto])
 
   const fecharAtalho = useCallback(() => setAtalho(null), [])
   const elevador = useElevador(mundo)
@@ -331,6 +341,11 @@ export function Escritorio() {
           <BotaoBarra titulo="mensagens" ativo={painel?.tipo === 'mensagens'} badge={contagemNaoLidas > 0} onClick={() => alternar({ tipo: 'mensagens' })}>
             <IconeMensagens tamanho={18} />
           </BotaoBarra>
+          <span data-tutorial="feedback" style={{ display: 'flex' }}>
+            <BotaoBarra titulo="feedback: achou um bug ou teve uma ideia?" ativo={feedbackAberto} onClick={() => setFeedbackAberto(true)}>
+              <IconeFeedback tamanho={18} />
+            </BotaoBarra>
+          </span>
           <BotaoBarra titulo="configurações" ativo={painel?.tipo === 'configuracoes'} onClick={() => alternar({ tipo: 'configuracoes' })}>
             <IconeConfiguracoes tamanho={18} />
           </BotaoBarra>
@@ -340,6 +355,9 @@ export function Escritorio() {
               <IconeSalaDeMaquinas tamanho={18} />
             </BotaoBarra>
           )}
+          {/* modo produto: sem relógio do motor na mão do testador (ativos.ts::mostrarControlesDoTick) */}
+          {controlesDoTick && (
+            <>
           <button
             onClick={() => setAutoLigado((v) => !v)}
             disabled={dryRunAtivo}
@@ -395,6 +413,8 @@ export function Escritorio() {
             <IconeAvancarTick tamanho={16} />
             {dryRunAtivo ? 'conferir tick' : 'avançar tick'}
           </button>
+            </>
+          )}
         </nav>
       </header>
 
@@ -419,9 +439,10 @@ export function Escritorio() {
         {painel?.tipo === 'agente' && agentePorId(painel.id) && idLigado(painel.id, ligados) && <PainelDoAgente agenteId={painel.id} aoFechar={() => setPainel(null)} />}
         {painel?.tipo === 'mensagens' && <PainelMensagens aoFechar={() => setPainel(null)} />}
         {painel?.tipo === 'configuracoes' && (
-          <PainelConfiguracoes aoFechar={() => setPainel(null)} dryRunAtivo={dryRunAtivo} aoAlternarDryRun={aoAlternarDryRun} ultimoResultado={ultimoResultado} />
+          <PainelConfiguracoes aoFechar={() => setPainel(null)} dryRunAtivo={dryRunAtivo} aoAlternarDryRun={aoAlternarDryRun} ultimoResultado={ultimoResultado} modoProduto={ligados !== null} />
         )}
         {painel?.tipo === 'maquinas' && idLigado('motriz', ligados) && <PainelSalaDeMaquinas aoFechar={() => setPainel(null)} />}
+        {feedbackAberto && <ModalFeedback painel={painelDoContexto(painel)} aoFechar={() => setFeedbackAberto(false)} />}
         {painel?.tipo === 'predio' && mundo && (
           <PainelPredio
             mundo={mundo}

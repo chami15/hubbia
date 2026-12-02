@@ -1,3 +1,4 @@
+import { URL_PRIVACIDADE } from '../../links'
 import { useState } from 'react'
 import { useCriarEventoMundo, useEventosMundo } from '../../hooks/useEventosMundo'
 import { useOrcamentoDoDia, useTickAtual } from '../../hooks/useTick'
@@ -198,9 +199,13 @@ interface Props {
   dryRunAtivo: boolean
   aoAlternarDryRun: (ativo: boolean) => void
   ultimoResultado: ResultadoAvancoMundo | null
+  // modo produto (AGENTES_ATIVOS != todos): sem relógio do motor, orçamento em dólar nem modo simulado na tela do
+  // testador (custo nunca na UI, princípio 4; e são controles do chefe)
+  modoProduto?: boolean
+  aoVerTutorial?: () => void
 }
 
-export function PainelConfiguracoes({ aoFechar, dryRunAtivo, aoAlternarDryRun, ultimoResultado }: Props) {
+export function PainelConfiguracoes({ aoFechar, dryRunAtivo, aoAlternarDryRun, ultimoResultado, modoProduto = false, aoVerTutorial }: Props) {
   const { data: tick, error: erroTick } = useTickAtual()
   const { data: orcamento } = useOrcamentoDoDia()
   // lazy init: lê do localStorage uma vez, na montagem (mesmo padrão do
@@ -230,6 +235,8 @@ export function PainelConfiguracoes({ aoFechar, dryRunAtivo, aoAlternarDryRun, u
         </header>
 
         <div style={{ flex: 1, overflowY: 'auto' }}>
+          {!modoProduto && (
+            <>
           <div style={SECAO}>
             <div style={LINHA}>
               <div style={ROTULO}>relógio simulado</div>
@@ -280,6 +287,9 @@ export function PainelConfiguracoes({ aoFechar, dryRunAtivo, aoAlternarDryRun, u
             </div>
           </div>
 
+            </>
+          )}
+
           <div style={SECAO}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
               <div>
@@ -298,7 +308,19 @@ export function PainelConfiguracoes({ aoFechar, dryRunAtivo, aoAlternarDryRun, u
             </div>
           </div>
 
-          {ultimoResultado && (
+          <div style={SECAO}>
+            <div style={ROTULO}>sobre</div>
+            {aoVerTutorial && (
+              <button onClick={aoVerTutorial} style={{ alignSelf: 'flex-start', font: 'inherit', fontSize: 12.5, background: 'none', border: '1px solid var(--deck-line)', borderRadius: 6, color: 'var(--ink)', padding: '6px 10px', cursor: 'pointer' }}>
+                ver o tutorial de novo
+              </button>
+            )}
+            <a href={URL_PRIVACIDADE} target="_blank" rel="noreferrer" style={{ fontSize: 12.5, color: 'var(--ink-dim)' }}>
+              política de privacidade
+            </a>
+          </div>
+
+          {!modoProduto && ultimoResultado && (
             <div style={SECAO}>
               <div style={ROTULO}>
                 {ultimoResultado.tick.dry_run ? 'conferido no último clique' : 'aconteceu no último avanço'}
@@ -315,9 +337,11 @@ export function PainelConfiguracoes({ aoFechar, dryRunAtivo, aoAlternarDryRun, u
             </div>
           )}
 
-          <div style={SECAO}>
-            <EventosMundo />
-          </div>
+          {!modoProduto && (
+            <div style={SECAO}>
+              <EventosMundo />
+            </div>
+          )}
         </div>
       </div>
     </>

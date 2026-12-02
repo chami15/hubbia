@@ -40,3 +40,10 @@ export function idLigado(id: AgenteId, ligados: Ligados): boolean {
 export function chaveDosLigados(ligados: Ligados): string {
   return ligados === null ? 'todos' : [...ligados].sort().join(',')
 }
+
+/** "avançar tick" e "auto" só no hubbia completo: no modo produto o testador não mexe no relógio do motor (o tick
+ *  automático do servidor ainda respeita expediente e orçamento, mas o botão confundiria quem só quer a Pauta). Enquanto
+ *  não se sabe quem está ligado, escondidos: piscar o botão e sumir seria pior. */
+export function mostrarControlesDoTick(pronto: boolean, ligados: Ligados): boolean {
+  return pronto && ligados === null
+}

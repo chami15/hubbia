@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { AGENTES, INICIAIS } from '../agentes'
-import { agenteLigado, chaveDosLigados, especialidadeLigada, idLigado, ligadosNoPredio, type Ligados } from '../ativos'
+import { agenteLigado, chaveDosLigados, especialidadeLigada, idLigado, ligadosNoPredio, mostrarControlesDoTick, type Ligados } from '../ativos'
 import { agentesDoEdificio, criarEdificio, passoEdificio, type VagasPorAndar } from '../edificio'
 import { chaveDasVagas, lerAmpliadas, lerVagas, vagasPadrao } from '../vagas'
 import type { Status } from '../sim'
@@ -104,5 +104,13 @@ describe('quem anda no prédio', () => {
 
   it('todos ligados: os 7 de fábrica, como sempre', () => {
     expect([...rodar(vagasPadrao(), 1000)].sort()).toEqual([...INICIAIS].sort())
+  })
+})
+
+describe('controles do tick (avançar e auto)', () => {
+  it('só no hubbia completo, e só depois de saber quem está ligado', () => {
+    expect(mostrarControlesDoTick(true, null)).toBe(true)
+    expect(mostrarControlesDoTick(true, new Set(['pauta']))).toBe(false)
+    expect(mostrarControlesDoTick(false, null)).toBe(false)
   })
 })

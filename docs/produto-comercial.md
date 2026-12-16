@@ -1,6 +1,6 @@
 # hubbia como produto: decisões
 
-> Debate de 30/11 e 01/12/2026. Linha do produto: branch feat/produto-teste (não vai para a main).
+> Debate de 30/11 e 01/12/2026. Linha do produto: branch `producao` (o que roda no domínio; não vai para a main).
 
 ## Objetivo
 Renda extra e descobrir se a ideia pega. Gastar o mínimo de tempo e dinheiro antes de ter prova de uso.

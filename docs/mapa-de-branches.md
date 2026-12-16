@@ -35,7 +35,7 @@ main ── backend (Sprint 0 e 2) + frontend com o prédio pixel + docs + supor
 | `feat/pauta` | **Pauta pronta (P1 a P6), sem PR** (base `feat/autonomia`) | Agente Pauta (secretário pessoal), `docs/pauta-desenho.md`. Migrations 015 a 019, rotas `/pauta`, agente no seed; P2: organizar (botão e tick) e perguntas; P3: o que já se sabe de cada tarefa; P4: sugestão do próximo passo; P5: clarear a vista; P6: painel em pixel art e sala no prédio. Traz também o tratador de erro da OpenAI (todos os agentes). Traz também a correção da duração nula das chamadas que falham (todos os agentes). Mergear **depois** da `feat/autonomia` e rodar `python -m scripts.migrate && python -m scripts.seed` |
 | `feat/andares` | **Pronta, sem PR** (base `feat/pauta`) | Prédio com andares: `docs/segundo-andar.md`. 2º andar vazio esperando o agente de investimentos; elevador de verdade entre andares; painel do elevador e portas na troca; salas ampliadas (agente ou copa) e mudança de agente de andar com obra. Mergear **depois** da `feat/pauta` |
 | `feat/safra` | **Em construção, sem PR** (base `feat/andares`) | Safra, gerente do dinheiro no 2º andar: `docs/safra-desenho.md`. S1 a S6 feitas (backend, painel, sala no 2º andar e relatório do mês); falta só testar o relatório com a chave da OpenAI |
-| `feat/produto-teste` | **Linha do produto: NÃO vai para a `main`** (base `feat/safra`, com a `main` mergeada em 01/12) | Produto de teste: `docs/produto-comercial.md` e `docs/deploy-vps.md`. Frentes da Pauta editáveis (migration 024), `AGENTES_ATIVOS` (modo produto: só a Pauta ligada, prédio com vagas para contratar), `CORS_ORIGINS`, `seed --vazio`, o kit da VPS (`deploy/`) e as melhorias da primeira rodada de feedback. Regras em "Linha do produto" abaixo |
+| `producao` | **O que roda em `hubbia.ia.br`. NÃO vai para a `main`** (criada em 16/12 a partir da `feat/produto-teste`, com a `main` mergeada) | Produto de teste (só a Pauta): `docs/produto-comercial.md` e `docs/deploy-vps.md`. Frentes da Pauta editáveis (migration 024), `AGENTES_ATIVOS` (modo produto: só a Pauta ligada, prédio com vagas para contratar), `CORS_ORIGINS`, `seed --vazio`, o kit da VPS (`deploy/`) e as melhorias da primeira rodada de feedback. Regras em "Linha do produto" abaixo |
 | `claude/modest-wright-cmvki7` | **Mantida** como laboratório 3D | Peso: `.glb` de 16,7 MB no git, bundle de 2,2 MB. As ideias dela entram na próxima sprint (`docs/aproveitamento-the-sims.md`) |
 
 Apagadas (o histórico segue nas tags): `claude/agents-hub-mvp-review-oh6zb0`, `feat/the-sims`, `frontend` (`v0.3.0`), `test/hubblaud` (`arquivo/hubblaud-prototipo`), `feat/backend-sprint-2`, `feat/predio-pixel`.
@@ -49,17 +49,16 @@ Apagadas (o histórico segue nas tags): `claude/agents-hub-mvp-review-oh6zb0`, `
 - **Decisão do chefe:** os retratos antigos `frontend/public/agentes/*.png` **ficam** (podem servir depois).
 - **RNF02 aplicado:** a sala de máquinas mostra só o orçamento agregado; a API `/infra/*` não devolve modelo, tokens nem custo por execução.
 
-## Linha do produto (`feat/produto-teste`), decidido em 01/12/2026
+## Linha do produto (`producao`), decidido em 01/12/2026, branch renomeada em 16/12
 
-A `main` é o projeto completo do chefe; a `feat/produto-teste` é o produto de teste (`docs/produto-comercial.md`) e **não é mergeada na `main`**.
+A `main` é o projeto completo do chefe, com todos os agentes; a `producao` é o que vai para o domínio (`docs/produto-comercial.md`) e **não é mergeada na `main`**. O deploy na VPS (`docs/deploy-vps.md`) sempre sobe a `producao`. A antiga `feat/produto-teste` deu origem a ela e não recebe mais commits.
 
-- **Da `main` para o produto:** merge da `main` na `feat/produto-teste` (nunca o contrário). Foi assim em 01/12 (trouxe o histórico da Vita).
+- **Da `main` para o produto:** merge da `main` na `producao` (nunca o contrário). Foi assim em 01/12 (histórico da Vita) e em 16/12 (correções do Muse, #19, #21 e #24; o CSS do elevador ficou com o nome da `main`, `elevador-estilos.css`).
 - **Do produto para a `main`:** só por **cherry-pick** de commits de melhoria geral. Por isso essas melhorias entram em commits próprios e
   pequenos, sem misturar com o que é só do produto (modo produto, vaga CONTRATA-SE, `deploy/`). Backend e frontend em commits separados.
 - Candidatos a cherry-pick (01/12), na ordem em que aplicam:
   | Commit | O quê | Depende de |
   |---|---|---|
-  | `084a566` | `elevador.css` → `elevador-portas.css`: **a `main` está vermelha** no teste de nomes sem isto | nada |
   | `eeecad4` (backend) + `69044d1` (frontend) | Agenda: payload validado e cartão montado dele | nada |
   | `d2db4a0` | Cifra: só campos estruturados no prompt (prompt injection) | nada (o `backend/AGENTS.md` pode pedir ajuste de uma linha) |
   | `e241d5e` (backend) + `d9b125a` (frontend) | Pauta: frentes editáveis | nada |

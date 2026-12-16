@@ -80,7 +80,7 @@ git clone https://github.com/chami15/hubbia.git /opt/hubbia
 ```
 
 ```bash
-cd /opt/hubbia && git checkout feat/produto-teste && cp deploy/.env.example deploy/.env && chmod 600 deploy/.env
+cd /opt/hubbia && git checkout producao && cp deploy/.env.example deploy/.env && chmod 600 deploy/.env
 ```
 
 Edite `deploy/.env`: `POSTGRES_PASSWORD` (gere com `openssl rand -hex 24`), `DOMINIO=hubbia.ia.br`, `OPENAI_API_KEY`

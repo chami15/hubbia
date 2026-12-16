@@ -35,6 +35,30 @@ class TestImportarExtrato:
             financeiro.importar_extrato("banco-fantasma", "x.csv", b"")
 
 
+class TestRegressoes:
+    def test_regressao_upload_extrato_acima_do_teto_retorna_422(self, client):
+        # Regressão (issue #16): o upload de extrato lia o arquivo inteiro
+        # em memória sem limite de tamanho, então um arquivo gigante só era
+        # percebido depois de já estar na RAM (risco de derrubar o backend).
+        conteudo_gigante = b"x" * (8 * 1024 * 1024 + 1)
+        resposta = client.post(
+            "/financeiro/extrato",
+            params={"banco": "nubank"},
+            files={"arquivo": ("extrato.csv", conteudo_gigante, "text/csv")},
+        )
+        assert resposta.status_code == 422
+        assert "8MB" in resposta.json()["detail"]
+
+    def test_upload_extrato_valido_continua_importando(self, client):
+        resposta = client.post(
+            "/financeiro/extrato",
+            params={"banco": "nubank"},
+            files={"arquivo": ("extrato.csv", _CSV_NUBANK, "text/csv")},
+        )
+        assert resposta.status_code == 200
+        assert resposta.json()["novas"] == 3
+
+
 class TestDashboard:
     def test_calcula_kpis_do_mes(self):
         financeiro.importar_extrato("nubank", "extrato.csv", _CSV_NUBANK)

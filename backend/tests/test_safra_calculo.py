@@ -210,7 +210,11 @@ class TestCarteiraECalculadora:
         with pytest.raises(ValueError, match="Cadastre ao menos uma caixinha"):
             carteira.comparar(D("1000"), 10, D("100"), hoje=HOJE)
 
-    def test_http(self, client, bc):
+    def test_http(self, client, bc, monkeypatch):
+        # Regressão (issue #20): a rota lê o dia real, mas a fixture `bc`
+        # responde com data fixa (2026-11-26); sem injetar o relógio, o
+        # teste quebrava sozinho quando o CDI simulado passava de 7 dias.
+        monkeypatch.setattr(safra, "_hoje", lambda: HOJE)
         client.post("/safra/caixinhas", json={"nome": "Turbo", "percentual_cdi": "120", "saldo": "1000"})
         r = client.post("/safra/calcular/avista-ou-parcelado", json={"valor_avista": "2850", "parcelas": 12, "valor_parcela": "250"})
         assert r.status_code == 200 and r.json()["vencedor"] in ("parcelado", "avista", "empate")

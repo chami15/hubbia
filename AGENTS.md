@@ -60,6 +60,7 @@ Quase todas são **testes separados** que o chefe e você vão mudar e integrar 
 | Branch | Situação |
 |---|---|
 | `main` | **Linha única**: backend (Sprint 0 e 2) + frontend com o prédio pixel + docs + suporte a IA. |
+| `producao` | **O que roda em `hubbia.ia.br`** (só a Pauta, modo produto). Recebe a `main` por merge; **nunca vai para a `main`**. Deploy na VPS sobe esta. |
 | `claude/modest-wright-cmvki7` | Laboratório 3D estilo The Sims, linha separada (tag `3d/v0.1`). As ideias dele entram na próxima sprint: `docs/aproveitamento-the-sims.md`. |
 
 As linhas isométrica (`v0.3.0`), do protótipo habblaud e do MVP inicial estão só nas tags `arquivo/*`/`v0.3.0`.

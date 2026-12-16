@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { montarPredio, retanguloDaSala, areaEm } from '../../predio/predio'
 import {
-  PASSOS, acaoDoProximo, aoMudarPainel, avancar, deveComecarSozinho, jaViu, marcarVisto, posicaoDaCaixa, recorte,
+  PASSOS, acaoDoProximo, aoFazerAcao, aoMudarPainel, avancar, deveComecarSozinho, jaViu, marcarVisto, posicaoDaCaixa, recorte,
 } from '../passos'
 
 describe('passos do tutorial', () => {
@@ -29,6 +29,29 @@ describe('passos do tutorial', () => {
     expect(acaoDoProximo(4)).toBe('concluir')
     expect(avancar(3)).toBe(4)
     expect(avancar(4)).toBeNull()
+  })
+})
+
+describe('fazer o que o passo pede avança sozinho (pedido do chefe, 16/12)', () => {
+  it('cada passo tem a sua ação; o da sala é abrir o painel (tratado por aoMudarPainel)', () => {
+    expect(PASSOS.map((p) => p.acao)).toEqual(['abriu-pauta', 'guardou-texto', 'organizou', 'abriu-frente', 'abriu-feedback'])
+  })
+
+  it('a ação do passo atual avança para o próximo', () => {
+    expect(aoFazerAcao(1, 'guardou-texto')).toEqual({ proximo: 2 })
+    expect(aoFazerAcao(2, 'organizou')).toEqual({ proximo: 3 })
+    expect(aoFazerAcao(3, 'abriu-frente')).toEqual({ proximo: 4 })
+  })
+
+  it('a ação do último passo conclui o tutorial', () => {
+    expect(aoFazerAcao(4, 'abriu-feedback')).toEqual({ proximo: null })
+  })
+
+  it('ação de outro passo, ou com o tutorial fechado, não muda nada', () => {
+    // ex.: no passo de despejar, abrir o feedback não pode pular dois passos nem concluir
+    expect(aoFazerAcao(1, 'abriu-feedback')).toBeNull()
+    expect(aoFazerAcao(3, 'guardou-texto')).toBeNull()
+    expect(aoFazerAcao(null, 'guardou-texto')).toBeNull()
   })
 })
 

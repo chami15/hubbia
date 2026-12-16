@@ -14,7 +14,8 @@ import { PainelDoAgente } from '../agentes/PainelDoAgente'
 import { PainelMensagens } from '../agentes/PainelMensagens'
 import { PainelConfiguracoes } from './PainelConfiguracoes'
 import { IconeAvancarTick, IconeConfiguracoes, IconeFeedback, IconeMensagens, IconePredio, IconeSalaDeMaquinas } from './icones'
-import { aoMudarPainel, avancar as avancarTutorial, deveComecarSozinho, jaViu, marcarVisto, type EstadoTutorial } from '../tutorial/passos'
+import { avisarTutorial, ouvirTutorial } from '../tutorial/acoes'
+import { aoFazerAcao, aoMudarPainel, avancar as avancarTutorial, deveComecarSozinho, jaViu, marcarVisto, type EstadoTutorial } from '../tutorial/passos'
 import { painelDoContexto } from '../feedback/formulario'
 import { PainelSalaDeMaquinas } from './PainelSalaDeMaquinas'
 import { Toasts, useToasts } from './Toasts'
@@ -302,6 +303,13 @@ export function Escritorio() {
   // o passo da sala avança quando o painel da Pauta abre; fechar o painel no meio volta para a sala
   const pautaAberta = painel?.tipo === 'agente' && painel.id === 'pauta'
   useEffect(() => setTutorial((e) => aoMudarPainel(e, pautaAberta)), [pautaAberta])
+  // fazer o que o passo pede avança sozinho (guardar, organizar, abrir frente, abrir feedback); o último conclui
+  useEffect(() => ouvirTutorial((acao) => {
+    const r = aoFazerAcao(tutorial, acao)
+    if (!r) return
+    if (r.proximo === null) encerrarTutorial()
+    else setTutorial(r.proximo)
+  }), [tutorial, encerrarTutorial])
 
   useEffect(() => {
     function aoTeclar(e: KeyboardEvent) {
@@ -363,7 +371,7 @@ export function Escritorio() {
             <IconeMensagens tamanho={18} />
           </BotaoBarra>
           <span data-tutorial="feedback" style={{ display: 'flex' }}>
-            <BotaoBarra titulo="feedback: achou um bug ou teve uma ideia?" ativo={feedbackAberto} onClick={() => setFeedbackAberto(true)}>
+            <BotaoBarra titulo="feedback: achou um bug ou teve uma ideia?" ativo={feedbackAberto} onClick={() => { avisarTutorial('abriu-feedback'); setFeedbackAberto(true) }}>
               <IconeFeedback tamanho={18} />
             </BotaoBarra>
           </span>

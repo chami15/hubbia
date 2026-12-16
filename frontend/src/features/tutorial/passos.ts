@@ -8,24 +8,30 @@ import type { AgenteId } from '../predio/agentes'
 
 export type Alvo = { tipo: 'sala'; agente: AgenteId } | { tipo: 'elemento'; chave: string }
 
+/** O que a pessoa faz e o tutorial escuta (acoes.ts). Fazer a ação do passo atual avança sozinho: o "próximo" fica como
+ *  atalho para quem só quer ler (pedido do chefe, 16/12). 'abriu-pauta' chega por aoMudarPainel, não pelo canal. */
+export type AcaoTutorial = 'abriu-pauta' | 'guardou-texto' | 'organizou' | 'abriu-frente' | 'abriu-feedback'
+
 export interface Passo {
   id: 'sala' | 'despejo' | 'organizar' | 'frentes' | 'feedback'
   alvo: Alvo
   texto: string
   /** O alvo mora no painel da Pauta: painel fechado no meio do tutorial volta para o primeiro passo. */
   dentroDoPainel: boolean
+  /** A ação que, feita neste passo, leva ao próximo. */
+  acao: AcaoTutorial
 }
 
 export const PASSOS: readonly Passo[] = [
-  { id: 'sala', alvo: { tipo: 'sala', agente: 'pauta' }, dentroDoPainel: false,
+  { id: 'sala', acao: 'abriu-pauta', alvo: { tipo: 'sala', agente: 'pauta' }, dentroDoPainel: false,
     texto: 'Para abrir o painel da Pauta, clique em qualquer lugar da sala dela, ou nela mesma.' },
-  { id: 'despejo', alvo: { tipo: 'elemento', chave: 'despejo' }, dentroDoPainel: true,
+  { id: 'despejo', acao: 'guardou-texto', alvo: { tipo: 'elemento', chave: 'despejo' }, dentroDoPainel: true,
     texto: 'Despeje aqui tudo o que está na cabeça: um lembrete ou cinco parágrafos, tanto faz.' },
-  { id: 'organizar', alvo: { tipo: 'elemento', chave: 'organizar' }, dentroDoPainel: true,
+  { id: 'organizar', acao: 'organizou', alvo: { tipo: 'elemento', chave: 'organizar' }, dentroDoPainel: true,
     texto: 'Quando quiser, aperte aqui e a Pauta transforma tudo em tarefas.' },
-  { id: 'frentes', alvo: { tipo: 'elemento', chave: 'frentes' }, dentroDoPainel: true,
+  { id: 'frentes', acao: 'abriu-frente', alvo: { tipo: 'elemento', chave: 'frentes' }, dentroDoPainel: true,
     texto: 'Ela separa por área da sua vida. Dá para renomear, apagar ou criar frentes.' },
-  { id: 'feedback', alvo: { tipo: 'elemento', chave: 'feedback' }, dentroDoPainel: false,
+  { id: 'feedback', acao: 'abriu-feedback', alvo: { tipo: 'elemento', chave: 'feedback' }, dentroDoPainel: false,
     texto: 'Achou um bug ou teve uma ideia? Me conta por aqui.' },
 ]
 
@@ -43,6 +49,13 @@ export function acaoDoProximo(i: number): 'abrir-painel' | 'avancar' | 'concluir
 
 export function avancar(i: number): EstadoTutorial {
   return ehUltimo(i) ? null : i + 1
+}
+
+/** A pessoa fez uma ação. Só conta a do passo atual: ação de outro passo (abrir o feedback no meio de despejar) não pula
+ *  passos. `null` = nada muda; `{ proximo: null }` = era o último, conclui. */
+export function aoFazerAcao(estado: EstadoTutorial, acao: AcaoTutorial): { proximo: EstadoTutorial } | null {
+  if (estado === null || PASSOS[estado].acao !== acao) return null
+  return { proximo: avancar(estado) }
 }
 
 /** O painel da Pauta abriu ou fechou. No passo da sala, abrir avança; num passo de dentro do painel, fechar volta à sala

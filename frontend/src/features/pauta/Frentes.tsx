@@ -7,6 +7,7 @@ import type { Avisar } from './PainelPauta'
 import { nomeDaFrente, prazoEmPalavras } from './logica'
 import { Botao, Caixa, Icone, Rotulo } from './pixel'
 import { FONTE, iconeDaFrente } from './estilos'
+import { avisarTutorial } from '../tutorial/acoes'
 
 const COR_PRAZO = { vencido: 'var(--danger)', perto: 'var(--pauta)', normal: 'var(--ink-dim)' } as const
 
@@ -24,7 +25,7 @@ export function Frentes({ aoAbrir, aoClarear, avisar }: { aoAbrir: (frenteId: nu
         {frentes?.map((f) => {
           const prazo = prazoEmPalavras(f.prazo_mais_proximo, hoje)
           return (
-            <Caixa key={f.id} cor="var(--pauta)" onClick={() => aoAbrir(f.id)} titulo={`abrir ${f.nome}`} style={{ display: 'flex', flexDirection: 'column', gap: 8, alignItems: 'flex-start' }}>
+            <Caixa key={f.id} cor="var(--pauta)" onClick={() => { avisarTutorial('abriu-frente'); aoAbrir(f.id) }} titulo={`abrir ${f.nome}`} style={{ display: 'flex', flexDirection: 'column', gap: 8, alignItems: 'flex-start' }}>
               <Icone nome={iconeDaFrente(f.nome)} escala={4} />
               <div style={{ fontFamily: FONTE, fontSize: 18, fontWeight: 700 }}>{nomeDaFrente(f.nome)}</div>
               <div style={{ fontSize: 13, color: 'var(--ink-dim)' }}>

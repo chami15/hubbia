@@ -14,6 +14,7 @@ import { RevisaoGeral } from './RevisaoGeral'
 import { nomeDaFrente, resumoDaRodada, voltar, type Nivel } from './logica'
 import { Botao, Icone } from './pixel'
 import { CAMPO, COR, FONTE, PAPEL, TINTA_PAPEL, degraus } from './estilos'
+import { avisarTutorial } from '../tutorial/acoes'
 import './pauta.css'
 
 export type Avisar = (texto: string, erro?: boolean) => void
@@ -88,6 +89,7 @@ function Despejo({ tarefaId, avisar }: { tarefaId?: number; avisar: Avisar }) {
       {
         onSuccess: () => {
           setTexto('')
+          if (!tarefaId) avisarTutorial('guardou-texto') // só o despejo geral é o passo do tutorial, não a anotação na tarefa
           avisar(tarefaId ? 'Anotado nesta tarefa.' : 'Guardado. A Pauta organiza no próximo tick ou no "organizar agora".')
         },
         onError: (e) => avisar(mensagemDeErro(e), true),
@@ -137,6 +139,8 @@ function Fila({ avisar }: { avisar: Avisar }) {
             organizar.mutate(undefined, {
               onSuccess: (r) => avisar(resumoDaRodada(r)),
               onError: (e) => avisar(mensagemDeErro(e), true),
+              // onSettled, não onSuccess: sem chave da OpenAI ou com orçamento esgotado o tutorial não pode ficar preso
+              onSettled: () => avisarTutorial('organizou'),
             })
           }
           desligado={organizar.isPending}

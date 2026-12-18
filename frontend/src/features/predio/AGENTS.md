@@ -26,6 +26,7 @@ A arte vem do habblaud (MIT). Contexto e inventário completo: `docs/estudo-habb
 | `status.ts` | Estado do backend → status do prédio (puro, testado). |
 | `relogioDoMundo.ts` | A **hora do mundo** (céu, luz, "dormindo", relógio do topo): conta pura sobre o tempo real, mesma do backend (`resolvers/relogio.py`), testada com os mesmos vetores. Não confundir com `relogio.ts`. |
 | `relogio.ts` | Relógio de mundo que para com a aba escondida (injetável, para teste). |
+| `movimento.ts` | "Reduzir movimento" (`prefers-reduced-motion`): decisão pura do quadro — com a preferência ligada a simulação não avança e o desenho congela (CSS não alcança canvas); o `mundo.ts` lê o `matchMedia` e obedece. |
 | `atalho.ts` | Bolha de atalho ancorada no personagem (clique direito): quem tem atalho e a geometria pura (mundo → tela, encaixe sem sair da área). O HTML da bolha da Vita é `features/saude/BolhaVita.tsx`. |
 | `vagas.ts` | Quem está em cada vaga **de cada andar** e as salas ampliadas (`localStorage`, formato v2 por andar; converte o v1, que era só o térreo). É a única peça que muda quando isso for para o backend. |
 | `andares.ts` | **Os andares**: lado do núcleo (esquerda/direita), hall em cima ou embaixo, copa opcional, quantas salas. Andar novo = uma entrada aqui. |
@@ -122,6 +123,7 @@ Status novo toca, nesta ordem: tipo `Status` e `STATUS_ROTULO` (`sim.ts`) · `de
 |---|---|
 | Agentes atravessavam a parede entre salas vizinhas (faltava `passagem()` nas divisórias) | `predio.test.ts` › "regressão: agentes atravessavam a parede…" |
 | Sala que só funcionava em cima do corredor (móvel na coluna da porta de baixo) | `predio.test.ts` › "regressão: salas que só funcionavam em cima…" e o teste por sala nas duas posições |
+| Canvas ignorava `prefers-reduced-motion`: CSS e elevador respeitavam, os agentes se moviam sem parar | `movimento.test.ts` › "regressão: o canvas do prédio ignorava…" |
 | Aba escondida acumulava tempo e os agentes "teleportavam" ao voltar | `relogio.test.ts` › "regressão: aba escondida…". Não troque `criarRelogio` por `Date.now()` |
 | `pensando` e `executando` do backend viraram o mesmo "trabalhando" na migração do isométrico | `status.test.ts` › "regressão: pensando e executando eram indistinguíveis…" |
 | Divisória entre salas de cima cobria a cabeça de quem andava no corredor sob a quina (era desenhada por último, por cima de tudo) | `predio.test.ts` › "regressão: a divisória das salas de cima…". O pedaço do pilar na parede sul entra na ordenação por profundidade (`divisorias()`); o resto continua por cima |

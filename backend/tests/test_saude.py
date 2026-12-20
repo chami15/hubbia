@@ -6,7 +6,10 @@ from unittest.mock import AsyncMock, patch
 
 import pytest
 
+from fastapi import HTTPException
+
 import resolvers.saude as saude
+import routers.saude as router_saude
 from agents.saude.agente import EstimativaRefeicao, PlanoDietaGerado, RelatorioSaudeGerado
 from tests.helpers import resultado_agente, resultado_llm
 from utils.query_executor import executar_query
@@ -298,3 +301,32 @@ class TestHistorico:
 
         assert client.get("/saude/historico?dias=0").status_code == 422
         assert client.get("/saude/historico?dias=91").status_code == 422
+
+
+class TestRegressoes:
+    async def test_regressao_foto_acima_do_teto_nao_e_lida_inteira(self):
+        # Regressão (issue #27): a foto era lida inteira em memória e só
+        # depois o teto de 8MB era conferido — arquivo gigante já estava
+        # na RAM quando a rejeição chegava (mesmo defeito do #16).
+        class ArquivoGigante:
+            content_type = "image/jpeg"
+
+            def __init__(self):
+                self._restante = 20 * 1024 * 1024
+                self.lido = 0
+
+            async def read(self, tamanho=-1):
+                if self._restante <= 0:
+                    return b""
+                n = self._restante if tamanho < 0 else min(tamanho, self._restante)
+                self._restante -= n
+                self.lido += n
+                return b"x" * n
+
+        arquivo = ArquivoGigante()
+        with pytest.raises(HTTPException) as erro:
+            await router_saude.registrar_refeicao_foto("jantar", None, arquivo)
+        assert erro.value.status_code == 422
+        assert "8MB" in erro.value.detail
+        # rejeitou durante a leitura: no máximo o teto + um chunk em memória
+        assert arquivo.lido <= 9 * 1024 * 1024

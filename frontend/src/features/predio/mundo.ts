@@ -13,7 +13,7 @@ import { pixelText, pixelTextWidth } from './habblaud/art/pixelfont'
 import { corCss, type AgenteId } from './agentes'
 import { ANDARES, type AndarId } from './andares'
 import {
-  adicionarNoAndar, agentesDoEdificio, ampliada, ampliar, andarAtual, casaDe, criarEdificio, definirStatus as definirStatusNoEdificio, dispensar,
+  adicionarNoAndar, agentesDoEdificio, ampliada, ampliar, andarAtual, casaDe, concluirDispensas, criarEdificio, definirStatus as definirStatusNoEdificio, dispensar,
   falarNoEdificio, mudarDeAndar, ondeAmpliar, passoEdificio, reduzir, resumoDoAndar, temEspaco, vagasDoEdificio, visitandoNoEdificio, visitarNoEdificio,
   type AmpliacoesPorAndar, type AndarVivo, type ResumoAgente, type VagasPorAndar,
 } from './edificio'
@@ -309,6 +309,7 @@ export function criarMundo(hospedeiro: HTMLElement, opcoes: OpcoesMundo): Mundo 
     const t = relogio()
     const reduzido = movimentoReduzido()
     const { avancar, tVisual } = movimento.quadro(reduzido, t)
+    if (reduzido) concluirDispensas(ed, t)
     if (avancar) {
       // passos de no máximo 50 ms: num navegador lento a simulação não atravessa parede
       let dt = Math.min(1000, t - ultimo)
@@ -366,7 +367,7 @@ export function criarMundo(hospedeiro: HTMLElement, opcoes: OpcoesMundo): Mundo 
 
   return {
     adicionar,
-    dispensar: (id) => dispensar(ed, id, relogio()),
+    dispensar: (id) => { const t = relogio(); dispensar(ed, id, t); if (movimentoReduzido()) concluirDispensas(ed, t) },
     definirStatus: (status) => {
       statusDesejado = status
       definirStatusNoEdificio(ed, relogio())

@@ -281,6 +281,37 @@ export function dispensar(ed: Edificio, id: AgenteId, agora: number): void {
   if (andar !== undefined && andar !== null) dispensarAgente((ed.andares.get(andar) as AndarVivo).sim, id, agora)
 }
 
+/**
+ * Conclui na hora quem está indo embora (dispensado): some do prédio e a sala desmonta de uma vez,
+ * liberando a vaga. É o caminho do movimento reduzido — com a simulação congelada ninguém chega ao
+ * elevador, e sem isto o dispensado ficava "indo embora" para sempre. Sem ninguém saindo, não faz nada.
+ */
+export function concluirDispensas(ed: Edificio, agora: number): void {
+  const saindo = new Set<AgenteId>()
+  for (const an of todos(ed)) for (const a of an.sim.agentes) if (a.saindo) saindo.add(a.def.id)
+  for (const v of ed.emViagem) if (v.a.saindo) saindo.add(v.a.def.id)
+  if (!saindo.size) return
+  ed.t = agora
+  for (const an of todos(ed)) an.sim.agentes = an.sim.agentes.filter((a) => !saindo.has(a.def.id))
+  ed.emViagem = ed.emViagem.filter((v) => !saindo.has(v.a.def.id))
+  for (const id of saindo) aoSair(ed, id)
+  // a desmontagem das salas deles também é instantânea (senão a vaga nunca libera com a cena congelada)
+  for (const an of todos(ed)) {
+    let mudou = false
+    for (const [i, o] of [...an.obras]) {
+      const dono = an.vagas[i]
+      const ampliacaoDe = an.ampliadas[i]
+      if (o.tipo !== 'desmontar' || !((dono && saindo.has(dono)) || (ampliacaoDe && ampliacaoDe !== 'copa' && saindo.has(ampliacaoDe)))) continue
+      an.obras.delete(i)
+      if (ampliacaoDe !== undefined) delete an.ampliadas[i]
+      else an.vagas[i] = null
+      mudou = true
+    }
+    if (mudou) remontar(ed, an)
+  }
+  avisar(ed)
+}
+
 /** Fecha as obras que terminaram (a desmontagem só libera a vaga no fim, quando a sala já sumiu). */
 function fecharObras(ed: Edificio, t: number): void {
   for (const an of todos(ed)) {

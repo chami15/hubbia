@@ -38,3 +38,36 @@ describe('regressão: o canvas do prédio ignorava prefers-reduced-motion', () =
     expect(movimentoReduzido(() => undefined)).toBe(false)
   })
 })
+
+import { agentesDoEdificio, andarAtual, concluirDispensas, criarEdificio, dispensar } from '../edificio'
+
+describe('regressão: dispensar com movimento reduzido travava em "indo embora"', () => {
+  // A auditoria noturna achou: com a preferência ligada a simulação congela, então quem era
+  // dispensado nunca chegava ao elevador — ficava "indo embora" para sempre e a sala nunca
+  // desmontava. Com movimento reduzido a transição é instantânea: dispensou, saiu, vaga livre.
+  it('dispensa conclui na hora, sem passo de simulação, e a vaga é liberada', () => {
+    const salvas: unknown[] = []
+    const ed = criarEdificio(
+      { 0: ['cifra', 'vita', null, null, null, null], 1: [null, null, null, null, null, null] },
+      0,
+      { aoMudarVagas: (v) => salvas.push(v), status: () => 'trabalhando' },
+    )
+    dispensar(ed, 'cifra', 1000)
+    expect(agentesDoEdificio(ed).find((a) => a.id === 'cifra')?.saindo).toBe(true)
+    // nenhum passoEdificio: é o quadro congelado do movimento reduzido
+    concluirDispensas(ed, 1000)
+    expect(andarAtual(ed, 'cifra')).toBeUndefined()
+    expect(agentesDoEdificio(ed).some((a) => a.id === 'cifra')).toBe(false)
+    expect(salvas.at(-1)).toEqual({ 0: [null, 'vita', null, null, null, null], 1: [null, null, null, null, null, null] })
+  })
+
+  it('sem ninguém saindo, concluirDispensas não mexe em nada', () => {
+    const ed = criarEdificio(
+      { 0: ['cifra', null, null, null, null, null], 1: [null, null, null, null, null, null] },
+      0,
+      { aoMudarVagas: () => {}, status: () => 'trabalhando' },
+    )
+    concluirDispensas(ed, 1000)
+    expect(andarAtual(ed, 'cifra')).toBe(0)
+  })
+})

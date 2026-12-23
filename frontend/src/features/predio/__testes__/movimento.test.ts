@@ -71,3 +71,43 @@ describe('regressão: dispensar com movimento reduzido travava em "indo embora"'
     expect(andarAtual(ed, 'cifra')).toBe(0)
   })
 })
+
+import { adicionarNoAndar, concluirTransicoes, mudarDeAndar } from '../edificio'
+import { visivel } from '../sim'
+
+describe('regressão: contratar e trocar de andar com movimento reduzido travavam', () => {
+  // Segunda rodada da auditoria noturna: a correção da dispensa não cobria os caminhos irmãos.
+  // Com a simulação congelada, o recém-contratado nunca saía do elevador (obra nunca acabava) e
+  // quem mudava de andar nunca embarcava. Com movimento reduzido, transição é instantânea.
+  function edificioBase() {
+    const salvas: unknown[] = []
+    const ed = criarEdificio(
+      { 0: ['cifra', 'vita', null, null, null, null], 1: [null, null, null, null, null, null] },
+      0,
+      { aoMudarVagas: (v) => salvas.push(v), status: () => 'trabalhando' },
+    )
+    return { ed, salvas }
+  }
+
+  it('contratado aparece na hora, sem passo de simulação', () => {
+    const { ed } = edificioBase()
+    expect(adicionarNoAndar(ed, 'lume', 0, 1000)).toBe(true)
+    concluirTransicoes(ed, 1000)
+    const lume = ed.andares.get(0)!.sim.agentes.find((a) => a.def.id === 'lume')!
+    expect(lume.chegando).toBe(false)
+    expect(visivel(lume, 1000)).toBe(true)
+    expect(andarAtual(ed, 'lume')).toBe(0)
+    expect(ed.andares.get(0)!.obras.size).toBe(0)
+  })
+
+  it('mudança de andar conclui na hora: sala nova pronta, antiga liberada', () => {
+    const { ed, salvas } = edificioBase()
+    expect(mudarDeAndar(ed, 'cifra', 1, 1000)).toBe(true)
+    concluirTransicoes(ed, 1000)
+    expect(andarAtual(ed, 'cifra')).toBe(1)
+    const cifra = ed.andares.get(1)!.sim.agentes.find((a) => a.def.id === 'cifra')!
+    expect(cifra.chegando).toBe(false)
+    expect(visivel(cifra, 1000)).toBe(true)
+    expect(salvas.at(-1)).toEqual({ 0: [null, 'vita', null, null, null, null], 1: ['cifra', null, null, null, null, null] })
+  })
+})

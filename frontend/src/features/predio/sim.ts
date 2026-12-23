@@ -193,6 +193,25 @@ export function adicionarAgente(sim: Simulacao, id: AgenteId, agora: number, o: 
   }
 }
 
+/**
+ * Conclui a chegada na hora (movimento reduzido): sai do elevador e senta na própria mesa, como na
+ * primeira carga da página. Quem está almoçando fora não volta antes da hora — só a chegada de
+ * contratação/mudança conclui aqui.
+ */
+export function concluirChegada(sim: Simulacao, a: AgenteVivo, agora: number): void {
+  if (!a.chegando || a.almoco === 'fora') return;
+  a.chegando = false;
+  a.caminho = [];
+  a.embarcouEm = undefined;
+  const mesa = a.casa === sim.predio.andar.id ? mesaDe(sim.predio, a.def.id) : undefined;
+  if (mesa) {
+    a.destino = mesa;
+    sim.ocupado.set(mesa.id, a.def.id);
+    chegou(sim, a, agora);
+  }
+  a.ate = agora + entre(sim.rnd, [3000, 20000]);
+}
+
 /** Dispensa um agente: ele larga o que estava fazendo e vai para o elevador. */
 export function dispensarAgente(sim: Simulacao, id: AgenteId, agora: number): void {
   const a = sim.agentes.find((x) => x.def.id === id);

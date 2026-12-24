@@ -111,3 +111,42 @@ describe('regressão: contratar e trocar de andar com movimento reduzido travava
     expect(salvas.at(-1)).toEqual({ 0: [null, 'vita', null, null, null, null], 1: ['cifra', null, null, null, null, null] })
   })
 })
+
+import { visitarNoEdificio, visitandoNoEdificio } from '../edificio'
+
+describe('regressão: visita com movimento reduzido nunca virava balão', () => {
+  // Terceira rodada da auditoria noturna (relato do Bernardo): com "reduzir movimento" ligado, a
+  // mensagem entre agentes não virava balão e o visitante ficava "visitando" para sempre, recusando
+  // novas visitas. Com movimento reduzido o balão sai na hora e a visita se encerra.
+  function edificioBase() {
+    return criarEdificio(
+      { 0: ['cifra', 'vita', null, null, null, null], 1: ['pauta', null, null, null, null, null] },
+      0,
+      { aoMudarVagas: () => {}, status: () => 'trabalhando' },
+    )
+  }
+
+  it('visita no mesmo andar: balão na hora, visita encerrada, aceita outra', () => {
+    const ed = edificioBase()
+    expect(visitarNoEdificio(ed, 'cifra', 'vita', ['oi vita'], 1000)).toBe(true)
+    concluirTransicoes(ed, 1000)
+    const cifra = ed.andares.get(0)!.sim.agentes.find((a) => a.def.id === 'cifra')!
+    const vita = ed.andares.get(0)!.sim.agentes.find((a) => a.def.id === 'vita')!
+    expect(cifra.fala?.linhas).toEqual(['oi vita'])
+    expect(cifra.fala!.ate).toBeGreaterThan(1000)
+    expect(visitandoNoEdificio(ed).size).toBe(0)
+    expect(vita.recebendo).toBeUndefined()
+    expect(visitarNoEdificio(ed, 'cifra', 'vita', ['de novo'], 2000)).toBe(true)
+  })
+
+  it('visita em outro andar: balão na hora sem viajar, visita encerrada, aceita outra', () => {
+    const ed = edificioBase()
+    expect(visitarNoEdificio(ed, 'cifra', 'pauta', ['oi pauta'], 1000)).toBe(true)
+    concluirTransicoes(ed, 1000)
+    const cifra = ed.andares.get(0)!.sim.agentes.find((a) => a.def.id === 'cifra')!
+    expect(cifra.fala?.linhas).toEqual(['oi pauta'])
+    expect(andarAtual(ed, 'cifra')).toBe(0)
+    expect(visitandoNoEdificio(ed).size).toBe(0)
+    expect(visitarNoEdificio(ed, 'cifra', 'pauta', ['de novo'], 2000)).toBe(true)
+  })
+})

@@ -19,7 +19,7 @@ import { ANDARES, andarPorId, type AndarDef, type AndarId } from './andares'
 import { DESMONTE_MS, OBRA_MS, montarPredio, vagaDaAmpliacao, vizinhasPossiveis, type Ampliacoes, type Obra, type Predio } from './predio'
 import { SALAS } from './salas'
 import {
-  adicionarAgente, atividadeDe, concluirChegada, criarSimulacao, dispensarAgente, falar, mudarStatus, passo, receberViajante, sairDaArea, viajar, visitar, visitando,
+  adicionarAgente, atividadeDe, concluirChegada, concluirVisita, criarSimulacao, dispensarAgente, falar, mudarStatus, passo, receberViajante, sairDaArea, viajar, visitar, visitando,
   type AgenteVivo, type Simulacao, type Status,
 } from './sim'
 
@@ -316,7 +316,7 @@ export function concluirDispensas(ed: Edificio, agora: number): void {
  * Conclui na hora as transições do prédio (movimento reduzido): dispensa, contratação, mudança de
  * andar, viagem de elevador e obras. Com a simulação congelada nenhuma delas anda sozinha — sem
  * isto o contratado nunca aparece, quem muda de andar nunca embarca e a obra nunca acaba.
- * Visita em andamento não é transição do chefe: quem está visitando continua onde está.
+ * Visita também conclui: o balão sai na hora onde o visitante está, sem viajar.
  */
 export function concluirTransicoes(ed: Edificio, agora: number): void {
   concluirDispensas(ed, agora)
@@ -327,11 +327,26 @@ export function concluirTransicoes(ed: Edificio, agora: number): void {
       (an) =>
         an.obras.size > 0 ||
         an.sim.agentes.some(
-          (a) => (a.chegando && a.almoco !== 'fora') || (a.casa !== an.def.id && !a.saindo && ed.andares.get(a.casa)?.vagas.includes(a.def.id)),
+          (a) => (a.chegando && a.almoco !== 'fora') || a.visita || a.viagem?.visita || (a.casa !== an.def.id && !a.saindo && ed.andares.get(a.casa)?.vagas.includes(a.def.id)),
         ),
     )
   if (!pendente) return
   ed.t = agora
+  // visita não viaja na cena congelada: o balão sai na hora onde o visitante está e a visita encerra
+  for (const v of [...ed.emViagem]) {
+    if (!v.a.viagem?.visita) continue
+    ed.emViagem.splice(ed.emViagem.indexOf(v), 1)
+    const origem = ed.andares.get(v.de) as AndarVivo
+    const linhas = v.a.viagem.visita.linhas
+    receberViajante(origem.sim, v.a, agora)
+    concluirVisita(origem.sim, v.a, linhas, agora)
+  }
+  for (const an of todos(ed)) {
+    for (const a of an.sim.agentes) {
+      if (a.visita) concluirVisita(an.sim, a, a.visita.linhas, agora)
+      else if (a.viagem?.visita) concluirVisita(an.sim, a, a.viagem.visita.linhas, agora)
+    }
+  }
   // quem já embarcou chega ao destino
   for (const v of [...ed.emViagem]) {
     ed.emViagem.splice(ed.emViagem.indexOf(v), 1)

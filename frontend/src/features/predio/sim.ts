@@ -366,6 +366,25 @@ export function falar(sim: Simulacao, quem: AgenteId, linhas: string[], agora: n
   return true;
 }
 
+/**
+ * Conclui a visita na hora (movimento reduzido): o balão sai onde o visitante está, a visita se
+ * encerra e o anfitrião é solto — sem isto ele ficava "visitando" para sempre na cena congelada,
+ * recusando novas visitas, e a mensagem nunca virava balão.
+ */
+export function concluirVisita(sim: Simulacao, a: AgenteVivo, linhas: string[], agora: number): void {
+  if (a.visita) soltarAnfitriao(sim, a);
+  a.visita = undefined;
+  a.viagem = undefined;
+  a.caminho = [];
+  if (a.destino?.id.startsWith('visita:')) {
+    if (sim.ocupado.get(a.destino.id) === a.def.id) sim.ocupado.delete(a.destino.id);
+    a.destino = undefined;
+  }
+  a.fala = { linhas, ate: agora + duracaoDaFala(linhas) };
+  if (a.casa === sim.predio.andar.id) a.voltarParaMesa = true;
+  a.ate = a.fala.ate + 800;
+}
+
 /** Quem está visitando quem agora (para a resposta virar balão em vez de outra visita). */
 export function visitando(sim: Simulacao): Map<AgenteId, AgenteId> {
   return new Map(sim.agentes.filter((a) => a.visita).map((a) => [a.def.id, (a.visita as NonNullable<AgenteVivo['visita']>).para]));

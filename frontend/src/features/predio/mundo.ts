@@ -13,12 +13,13 @@ import { pixelText, pixelTextWidth } from './habblaud/art/pixelfont'
 import { corCss, type AgenteId } from './agentes'
 import { ANDARES, type AndarId } from './andares'
 import {
-  adicionarNoAndar, agentesDoEdificio, ampliada, ampliar, andarAtual, casaDe, criarEdificio, definirStatus as definirStatusNoEdificio, dispensar,
+  adicionarNoAndar, agentesDoEdificio, ampliada, ampliar, andarAtual, casaDe, concluirTransicoes, criarEdificio, definirStatus as definirStatusNoEdificio, dispensar,
   falarNoEdificio, mudarDeAndar, ondeAmpliar, passoEdificio, reduzir, resumoDoAndar, temEspaco, vagasDoEdificio, visitandoNoEdificio, visitarNoEdificio,
   type AmpliacoesPorAndar, type AndarVivo, type ResumoAgente, type VagasPorAndar,
 } from './edificio'
 import { H, areaEm, desenharPredio, lugaresInalcancaveis, type EstadoCena } from './predio'
 import { criarRelogio } from './relogio'
+import { criarControleMovimento, movimentoReduzido } from './movimento'
 import { pontoNaTela, temAtalho } from './atalho'
 import { ALTURA_LINHA, layoutBalao, textoParaBalao, type Encontro } from './encontros'
 import type { Humor } from './humor'
@@ -132,6 +133,9 @@ export function criarMundo(hospedeiro: HTMLElement, opcoes: OpcoesMundo): Mundo 
   }
   document.addEventListener('visibilitychange', aoMudarVisibilidade)
 
+  // "reduzir movimento": com a preferência ligada o laço congela a cena (ver movimento.ts)
+  const movimento = criarControleMovimento()
+
   const statusDe = (id: AgenteId) => statusDesejado.get(id) ?? STATUS_PADRAO
   const ed = criarEdificio(opcoes.vagas, 0, { aoMudarVagas: opcoes.aoMudarVagas, status: statusDe, ampliadas: opcoes.ampliadas })
   let visivelId: AndarId = ANDARES[0].id
@@ -179,7 +183,7 @@ export function criarMundo(hospedeiro: HTMLElement, opcoes: OpcoesMundo): Mundo 
   }
 
   function agenteEm(x: number, y: number): AgenteVivo | undefined {
-    const t = relogio()
+    const t = movimento.tempoVisual()
     // caixa do corpo: ~16 px de largura, ~28 de altura acima dos pés; o mais à frente ganha
     return sim.agentes
       .filter((a) => visivel(a, t) && Math.abs(x - a.x) <= 8 && y <= a.y + 2 && y >= a.y - 28)
@@ -258,7 +262,7 @@ export function criarMundo(hospedeiro: HTMLElement, opcoes: OpcoesMundo): Mundo 
     linhas.forEach((l, i) => pixelText(c, l, b.x0 + 3, b.y0 + 6 + i * ALTURA_LINHA, tinta))
   }
 
-  function sobreposicoes(t: number) {
+  function sobreposicoes(t: number, tReal: number) {
     return (c: CanvasRenderingContext2D) => {
       const baloes: (() => void)[] = []
       for (const a of sim.agentes) {
@@ -280,7 +284,8 @@ export function criarMundo(hospedeiro: HTMLElement, opcoes: OpcoesMundo): Mundo 
           c.drawImage(sp.canvas, Math.round(a.x - sp.ax), Math.round(topo - 4 - pisca - sp.ay))
         }
         const fala = a.fala
-        if (fala && t < fala.ate) baloes.push(() => desenharBalao(c, fala.linhas, Math.round(a.x), Math.round(topo), fala.pensamento))
+        // o balão expira no tempo real mesmo com a cena congelada (senão nunca some)
+        if (fala && tReal < fala.ate) baloes.push(() => desenharBalao(c, fala.linhas, Math.round(a.x), Math.round(topo), fala.pensamento))
         if (marcado || a.def.id === sobre) {
           // quem tem atalho avisa como chegar nele, só no hover (nada fixo na tela)
           const nome = a.def.nome.toLowerCase() + (a.def.id === sobre && temAtalho(a.def.id) && opcoes.aoAtalhoAgente ? ' (clique direito)' : '')
@@ -302,26 +307,32 @@ export function criarMundo(hospedeiro: HTMLElement, opcoes: OpcoesMundo): Mundo 
   let quadroId = 0
   function quadro() {
     const t = relogio()
-    // passos de no máximo 50 ms: num navegador lento a simulação não atravessa parede
-    let dt = Math.min(1000, t - ultimo)
-    let tt = ultimo
-    while (dt > 0) {
-      const d = Math.min(50, dt)
-      tt += d
-      // todos os andares andam; só o visível é desenhado
-      passoEdificio(ed, tt, d)
-      dt -= d
+    const reduzido = movimentoReduzido()
+    const { avancar, tVisual } = movimento.quadro(reduzido, t)
+    if (reduzido) concluirTransicoes(ed, t)
+    if (avancar) {
+      // passos de no máximo 50 ms: num navegador lento a simulação não atravessa parede
+      let dt = Math.min(1000, t - ultimo)
+      let tt = ultimo
+      while (dt > 0) {
+        const d = Math.min(50, dt)
+        tt += d
+        // todos os andares andam; só o visível é desenhado
+        passoEdificio(ed, tt, d)
+        dt -= d
+      }
     }
     ultimo = t
 
-    const ocupadas = areasOcupadas(sim, t)
+    const ocupadas = areasOcupadas(sim, tVisual)
     const luz = luzes.get(visivelId) ?? {}
     luzes.set(visivelId, luz)
     for (const a of predio.areas) {
       // sala ampliada é um ambiente só: alguém em qualquer metade acende as duas
       const ocupada = ocupadas.has(a.id) || ocupadas.has(a.anexoDe ?? `${a.id}:anexo`)
       const alvo = ocupada ? 1 : a.livre ? 0.7 : a.dono ? 0 : 0.6
-      luz[a.id] = (luz[a.id] ?? alvo) + (alvo - (luz[a.id] ?? alvo)) * 0.06
+      // com movimento reduzido a luz acende/apaga de uma vez, sem desvanecer
+      luz[a.id] = reduzido ? alvo : (luz[a.id] ?? alvo) + (alvo - (luz[a.id] ?? alvo)) * 0.06
     }
     const telas: EstadoCena['telas'] = {}
     for (const a of sim.agentes) {
@@ -335,18 +346,18 @@ export function criarMundo(hospedeiro: HTMLElement, opcoes: OpcoesMundo): Mundo 
       ctx,
       predio,
       {
-        t,
+        t: tVisual,
         hora,
         // relógio de parede na hora do MUNDO (antes era a do navegador: dois relógios diferentes na mesma tela)
         agora: dataComHora(hora),
         telas,
         luz,
-        elevadores: sim.elevadorAbriu.map((abriu) => portaDoElevador(abriu, t)),
+        elevadores: sim.elevadorAbriu.map((abriu) => portaDoElevador(abriu, tVisual)),
         obras: atual().obras,
         vagaSob,
       },
-      figuras(sim, t),
-      sobreposicoes(t),
+      figuras(sim, tVisual),
+      sobreposicoes(tVisual, t),
     )
     quadroId = requestAnimationFrame(quadro)
   }
@@ -356,7 +367,7 @@ export function criarMundo(hospedeiro: HTMLElement, opcoes: OpcoesMundo): Mundo 
 
   return {
     adicionar,
-    dispensar: (id) => dispensar(ed, id, relogio()),
+    dispensar: (id) => { const t = relogio(); dispensar(ed, id, t); if (movimentoReduzido()) concluirTransicoes(ed, t) },
     definirStatus: (status) => {
       statusDesejado = status
       definirStatusNoEdificio(ed, relogio())
@@ -397,7 +408,7 @@ export function criarMundo(hospedeiro: HTMLElement, opcoes: OpcoesMundo): Mundo 
     visitando: () => visitandoNoEdificio(ed),
     ancora: (id) => {
       const a = sim.agentes.find((g) => g.def.id === id)
-      if (!a || !visivel(a, relogio())) return null
+      if (!a || !visivel(a, movimento.tempoVisual())) return null
       const caixa = canvas.getBoundingClientRect()
       const topo = a.y - (a.seated ? 27 : 30)
       const p = pontoNaTela(caixa, { W: predio.W, H }, { x: a.x, y: topo })

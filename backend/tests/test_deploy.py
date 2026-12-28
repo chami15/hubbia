@@ -37,7 +37,12 @@ case "$1" in
     if [[ "$*" == *"SELECT datname"* ]]; then echo "hubbia_ana"; exit 0; fi
     exit 0 ;;
   run)
-    if [[ "$*" == *htpasswd* ]]; then echo 'ana:$2y$05$abcdefghij/klmnopqrstu'; exit 0; fi
+    if [[ "$*" == *htpasswd* ]]; then
+      echo 'ana:$2y$05$abcdefghij/klmnopqrstu'
+      # o htpasswd de verdade escreve uma linha em branco depois do hash (ver test_regressao_senha_com_linha_extra_...)
+      if [ -n "${FALSO_HTPASSWD_LINHA_EXTRA:-}" ]; then sleep 0.3; echo ''; fi
+      exit 0
+    fi
     if [[ "$*" == *node:22-slim* ]]; then
       for a in "$@"; do case "$a" in *:/saida) d="${a%:/saida}"; mkdir -p "$d"; touch "$d/index.html";; esac; done
     fi
@@ -134,6 +139,15 @@ class TestCriarTestador:
         assert "AGENTES_ATIVOS=pauta" in texto and "CORS_ORIGINS=https://joao-2.hubbia.ia.br" in texto
         assert stat.S_IMODE(env.stat().st_mode) == 0o600
         assert "POSTGRES_PASSWORD" not in texto and ":abc@" not in texto  # nunca a senha do superusuário
+
+    def test_regressao_senha_com_linha_extra_derrubava_o_script(self, ambiente):
+        # Na VPS (28/12), o `htpasswd -nbB` escreve o hash E uma linha em branco. O script lia com `| head -n1`: o head
+        # fechava o cano, o docker levava "broken pipe" na segunda linha e, com `set -o pipefail`, o testador morria no
+        # passo 5, com banco e build já criados. O docker falso só escrevia uma linha, por isso os testes não pegavam.
+        r = ambiente.rodar("criar-testador.sh", "ana", FALSO_HTPASSWD_LINHA_EXTRA="1")
+        assert r.returncode == 0, r.stdout + r.stderr
+        compose = (ambiente.dados / "ana" / "docker-compose.yml").read_text()
+        assert "basicauth.users=ana:$$2y$$05$$abcdefghij/klmnopqrstu" in compose
 
     def test_orcamento_padrao_e_por_argumento(self, ambiente):
         ambiente.rodar("criar-testador.sh", "ana")

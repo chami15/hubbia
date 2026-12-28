@@ -112,7 +112,10 @@ fi
 
 passo "5/8 senha do site e compose do testador"
 SENHA="$(openssl rand -base64 18 | tr -d '/+=' | cut -c1-16)"
-HASH="$(docker run --rm httpd:2.4-alpine htpasswd -nbB "$NOME" "$SENHA" | head -n1 | cut -d: -f2-)"
+# Lê a saída inteira e só depois pega a 1ª linha: o htpasswd escreve o hash e uma linha em branco, e `| head -n1`
+# fechava o cano no meio (broken pipe; com pipefail o script morria aqui). Regressão em tests/test_deploy.py.
+SAIDA_HTPASSWD="$(docker run --rm httpd:2.4-alpine htpasswd -nbB "$NOME" "$SENHA")"
+HASH="$(printf '%s\n' "$SAIDA_HTPASSWD" | sed -n '1s/^[^:]*://p')"
 [ -n "$HASH" ] || falhar "não consegui gerar o hash da senha."
 # no compose, "$" é interpolação: o hash bcrypt ($2y$05$...) precisa ir com "$$"
 HASH_COMPOSE="${HASH//\$/\$\$}"

@@ -6,12 +6,12 @@
 
 ---
 
-**Versão de [DATA DE PUBLICAÇÃO].**
+**Versão de 28 de dezembro de 2026.**
 
 O hubbia é um projeto pessoal em fase de testes: um escritório em pixel art onde agentes de inteligência artificial ajudam
 você a se organizar. Ele é mantido por uma pessoa física, **[NOME COMPLETO]**, que é a responsável pelos seus dados
 (a "controladora", nos termos da Lei Geral de Proteção de Dados, Lei nº 13.709/2018). Contato para qualquer assunto de
-privacidade: **[E-MAIL DE CONTATO]**.
+privacidade: **tosslabdev@gmail.com**.
 
 Resumo honesto: coleto só o necessário para o hubbia funcionar e melhorar, não vendo nem compartilho seus dados para
 publicidade, e você pode pedir para ver, corrigir ou apagar tudo quando quiser.
@@ -93,7 +93,7 @@ exigir, a Autoridade Nacional de Proteção de Dados (ANPD).
 
 Pela LGPD (art. 18), você pode pedir a qualquer momento: confirmação de que tenho dados seus, acesso a eles, correção,
 uma cópia em arquivo (portabilidade), exclusão, a revogação do seu consentimento e a lista de com quem eles foram
-compartilhados. Basta escrever para **[E-MAIL DE CONTATO]**. Respondo em até 15 dias.
+compartilhados. Basta escrever para **tosslabdev@gmail.com**. Respondo em até 15 dias.
 
 Se achar que seus direitos não foram respeitados, você também pode reclamar à ANPD (gov.br/anpd).
 

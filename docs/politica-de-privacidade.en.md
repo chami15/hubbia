@@ -7,12 +7,12 @@
 
 ---
 
-**Version of [DATA DE PUBLICAÇÃO].**
+**Version of December 28, 2026.**
 
 hubbia is a personal project in its testing phase: a pixel art office where artificial intelligence agents help you get
 organized. It is maintained by an individual, **[NOME COMPLETO]**, who is responsible for your data (the "controller",
 under Brazil's General Data Protection Law, Law No. 13,709/2018, "LGPD"). Contact for any privacy matter:
-**[E-MAIL DE CONTATO]**.
+**tosslabdev@gmail.com**.
 
 Honest summary: I collect only what is needed for hubbia to work and improve, I do not sell or share your data for
 advertising, and you can ask to see, correct or delete all of it whenever you want.
@@ -93,7 +93,7 @@ requires, the National Data Protection Authority (ANPD).
 
 Under the LGPD (art. 18), you can ask at any time for: confirmation that I hold data about you, access to it, correction,
 a copy in a file (portability), deletion, withdrawal of your consent and the list of whom it was shared with. Just write
-to **[E-MAIL DE CONTATO]**. I reply within 15 days.
+to **tosslabdev@gmail.com**. I reply within 15 days.
 
 If you believe your rights were not respected, you can also complain to the ANPD (gov.br/anpd).
 

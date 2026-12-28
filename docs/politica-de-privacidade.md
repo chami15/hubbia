@@ -9,7 +9,7 @@
 **Versão de 28 de dezembro de 2026.**
 
 O hubbia é um projeto pessoal em fase de testes: um escritório em pixel art onde agentes de inteligência artificial ajudam
-você a se organizar. Ele é mantido por uma pessoa física, **[NOME COMPLETO]**, que é a responsável pelos seus dados
+você a se organizar. Ele é mantido por uma pessoa física, **Bernardo Cunha Tassini**, que é a responsável pelos seus dados
 (a "controladora", nos termos da Lei Geral de Proteção de Dados, Lei nº 13.709/2018). Contato para qualquer assunto de
 privacidade: **tosslabdev@gmail.com**.
 

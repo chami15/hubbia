@@ -10,7 +10,7 @@
 **Version of December 28, 2026.**
 
 hubbia is a personal project in its testing phase: a pixel art office where artificial intelligence agents help you get
-organized. It is maintained by an individual, **[NOME COMPLETO]**, who is responsible for your data (the "controller",
+organized. It is maintained by an individual, **Bernardo Cunha Tassini**, who is responsible for your data (the "controller",
 under Brazil's General Data Protection Law, Law No. 13,709/2018, "LGPD"). Contact for any privacy matter:
 **tosslabdev@gmail.com**.
 

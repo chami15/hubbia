@@ -59,16 +59,24 @@ bia.hubbia.ia.br    ──►  │   ana.hubbia.ia.br      → hubbia-ana-web (n
 
 ## 1. DNS (registro.br)
 
-No painel do registro.br, em `hubbia.ia.br` → DNS → editar zona, crie dois registros `A`:
+No painel do registro.br, em `hubbia.ia.br` → DNS → **Configurar endereçamento** → **Modo avançado** → **Configurar
+zona DNS**, crie registros `A` apontando para `187.77.227.189`:
 
 | Nome | Tipo | Valor |
 |---|---|---|
-| `hubbia.ia.br` (o próprio domínio, "@") | A | `187.77.227.189` |
-| `*.hubbia.ia.br` (curinga, todos os testadores) | A | `187.77.227.189` |
+| em branco (o próprio `hubbia.ia.br`) | A | `187.77.227.189` |
+| um por testador (`becu`, `ana`...) | A | `187.77.227.189` |
 
-Confira (pode levar de minutos a horas): `dig +short ana.hubbia.ia.br` tem de responder `187.77.227.189`. O
-certificado de cada subdomínio sai sozinho no primeiro acesso, pelo `letsencrypt` do Traefik (desafio HTTP na porta 80,
-que é dele). Riscos do domínio em si (anuidade, whois): `docs/dominio-registro-br.md`.
+**O registro.br não aceita curinga (`*`)**: cada testador novo precisa do seu registro `A` **antes** do
+`criar-testador.sh` (seção 4), senão o certificado dele não sai. Confira na VPS: `getent hosts ana.hubbia.ia.br` tem de
+responder `187.77.227.189`.
+
+O certificado de cada endereço sai sozinho no primeiro acesso, pelo `letsencrypt` do Traefik (desafio HTTP na porta 80,
+que é dele). Se o certificado falhar uma vez (DNS ainda não propagado), o Traefik **não tenta de novo** com a mesma
+configuração, e o endereço fica com o "TRAEFIK DEFAULT CERT". Não reinicie o Traefik (ele não é nosso e derruba o n8n):
+confira o DNS e recrie só o container daquele endereço. Para conferir o certificado:
+`echo | openssl s_client -connect ana.hubbia.ia.br:443 -servername ana.hubbia.ia.br 2>/dev/null | openssl x509 -noout -issuer`
+(tem de dizer Let's Encrypt). Riscos do domínio em si (anuidade, whois): `docs/dominio-registro-br.md`.
 
 ## 2. Preparar (uma vez)
 

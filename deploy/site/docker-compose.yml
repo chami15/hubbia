@@ -15,7 +15,9 @@ services:
     labels:
       - traefik.enable=true
       - traefik.docker.network=hubbia
-      - traefik.http.routers.hubbia-site.rule=Host(`hubbia.ia.br`) || Host(`www.hubbia.ia.br`)
+      # Só o domínio, sem www: o certificado é pedido para todos os hosts da regra juntos, e um host sem registro no DNS
+      # (o www não tinha) derruba o certificado inteiro. Em 28/12 isso deixou o site com o certificado padrão do Traefik.
+      - traefik.http.routers.hubbia-site.rule=Host(`hubbia.ia.br`)
       - traefik.http.routers.hubbia-site.entrypoints=websecure
       - traefik.http.routers.hubbia-site.tls.certresolver=letsencrypt
       - traefik.http.services.hubbia-site.loadbalancer.server.port=80

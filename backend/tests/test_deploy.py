@@ -33,7 +33,9 @@ case "$1" in
     if [[ "$*" == *"SELECT 1 FROM pg_database"* ]]; then [ -n "${FALSO_BANCO_EXISTE:-}" ] && echo 1; exit 0; fi
     if [[ "$*" == *scripts.metricas* ]]; then echo "linha-metricas-$2"; exit 0; fi
     if [[ "$*" == *scripts.feedbacks* ]]; then echo "linha-feedbacks-$2"; exit 0; fi
-    if [[ "$*" == *"pg_dump"* ]]; then echo "DUMP"; exit 0; fi
+    if [[ "$*" == *"pg_restore"* ]]; then [ -n "${FALSO_RESTORE_FALHA:-}" ] && exit 1; cat >/dev/null; exit 0; fi
+    if [[ "$*" == *"pg_dump"* ]]; then [ -n "${FALSO_DUMP_FALHA:-}" ] && exit 1; echo "DUMP"; exit 0; fi
+    if [[ "$*" == *"information_schema.tables"* ]]; then [ -z "${FALSO_RESTAURO_VAZIO:-}" ] && echo 27; exit 0; fi
     if [[ "$*" == *"SELECT datname"* ]]; then echo "hubbia_ana"; exit 0; fi
     exit 0 ;;
   run)
@@ -204,6 +206,53 @@ class TestOutrosScripts:
         assert r.returncode == 0, r.stderr
         texto = (DEPLOY / "backup.sh").read_text()
         assert 'DIAS="${DIAS:-7}"' in texto and '-mtime +"$((DIAS - 1))"' in texto
+
+    def test_backup_testa_a_restauracao_em_banco_descartavel(self, ambiente):
+        # #26: o dump nunca era restaurado; backup que não restaura só se descobre no dia em que precisa.
+        r = ambiente.rodar("backup.sh", DESTINO=str(ambiente.tmp / "bkp"))
+        assert r.returncode == 0, r.stdout + r.stderr
+        cmds = "\n".join(_comandos(ambiente.log))
+        assert "pg_restore" in cmds and "restauro_teste" in cmds
+        assert re.search(r"DROP DATABASE IF EXISTS \"?restauro_teste", cmds)
+        # o banco descartável nunca pode cair no padrão hubbia_* (backup, métricas e atualizar passam por esse padrão)
+        assert "hubbia_restauro" not in cmds
+        assert "restauração ok" in r.stdout
+        assert not (ambiente.tmp / "bkp" / "FALHOU").exists()
+
+    def test_pg_restore_que_quebra_tambem_deixa_o_aviso(self, ambiente):
+        r = ambiente.rodar("backup.sh", DESTINO=str(ambiente.tmp / "bkp"), FALSO_RESTORE_FALHA="1")
+        assert r.returncode != 0 and (ambiente.tmp / "bkp" / "FALHOU").exists()
+
+    def test_restauracao_vazia_vira_falha_visivel(self, ambiente):
+        r = ambiente.rodar("backup.sh", DESTINO=str(ambiente.tmp / "bkp"), FALSO_RESTAURO_VAZIO="1")
+        assert r.returncode != 0
+        assert (ambiente.tmp / "bkp" / "FALHOU").exists()
+
+    def test_falha_do_dump_deixa_aviso_que_as_metricas_mostram(self, ambiente):
+        # #26: falha do cron só aparecia numa linha de log que ninguém abre. Agora fica o arquivo FALHOU, e o
+        # metricas.sh/feedbacks.sh (o que o chefe roda) avisam em destaque.
+        r = ambiente.rodar("backup.sh", DESTINO=str(ambiente.tmp / "bkp"), FALSO_DUMP_FALHA="1")
+        assert r.returncode != 0 and (ambiente.tmp / "bkp" / "FALHOU").exists()
+        criado = ambiente.rodar("criar-testador.sh", "ana")
+        assert criado.returncode == 0, criado.stderr
+        for script in ["metricas.sh", "feedbacks.sh"]:
+            m = ambiente.rodar(script, DESTINO=str(ambiente.tmp / "bkp"))
+            assert "BACKUP FALHOU" in m.stderr, script
+        ok = ambiente.rodar("backup.sh", DESTINO=str(ambiente.tmp / "bkp"))
+        assert ok.returncode == 0 and not (ambiente.tmp / "bkp" / "FALHOU").exists()
+
+    def test_copia_fora_da_vps_espelha_os_mesmos_7_dias(self, ambiente):
+        # #26: a cópia externa usa `rclone sync` (espelho): o que sai daqui por ter mais de 7 dias sai de lá também,
+        # senão a cópia de fora descumpriria a política. Sem BACKUP_REMOTO, avisa que não há cópia externa.
+        bin_ = ambiente.tmp / "bin"
+        (bin_ / "rclone").write_text('#!/usr/bin/env bash\necho "rclone $*" >> "$FALSO_LOG"\n')
+        (bin_ / "rclone").chmod(0o755)
+        sem = ambiente.rodar("backup.sh", DESTINO=str(ambiente.tmp / "bkp"))
+        assert "sem cópia fora da VPS" in sem.stdout
+        com = ambiente.rodar("backup.sh", DESTINO=str(ambiente.tmp / "bkp"), BACKUP_REMOTO="remoto:hubbia")
+        assert com.returncode == 0, com.stderr
+        assert any(c.startswith("rclone sync") and "remoto:hubbia" in c for c in _comandos(ambiente.log))
+        assert not any(c.startswith("rclone copy") for c in _comandos(ambiente.log))
 
     def test_composes_fixos_sem_porta_publicada(self):
         for arq in [DEPLOY / "docker-compose.yml", DEPLOY / "site" / "docker-compose.yml"]:

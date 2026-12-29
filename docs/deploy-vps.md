@@ -169,12 +169,29 @@ promete):
 (crontab -l 2>/dev/null; echo '17 4 * * * /opt/hubbia/deploy/backup.sh >> /var/log/hubbia-backup.log 2>&1') | crontab -
 ```
 
-Backup na mesma máquina não protege de perder a VPS: copie `/var/backups/hubbia` para fora (snapshot do provedor ou
-rclone), respeitando os mesmos 7 dias. Restaurar um banco:
+Toda noite, depois de copiar, o `backup.sh` **restaura cada dump num banco descartável** (`restauro_teste`, apagado no
+fim) e confere que ele volta com tabelas: backup que não restaura se descobre no dia seguinte, não no dia em que
+precisar. Se qualquer coisa falhar (dump, restauração, cópia externa), ele deixa o arquivo
+`/var/backups/hubbia/FALHOU`, e o `metricas.sh` e o `feedbacks.sh` abrem com **"!!! BACKUP FALHOU"**. O arquivo some
+sozinho no próximo backup que der certo. Quando aparecer: `tail -50 /var/log/hubbia-backup.log`, corrija e rode
+`deploy/backup.sh` na mão para ver ficar verde.
+
+**Cópia fora da VPS** (backup na mesma máquina não protege de perder a VPS): instale e configure o
+[rclone](https://rclone.org) com o destino que escolher e ponha em `deploy/.env` `BACKUP_REMOTO=<remoto>:<pasta>`. O
+`backup.sh` usa `rclone sync` (espelho): o que passa de 7 dias aqui some lá também, como a política promete. Duas
+condições antes de ligar: (1) o destino precisa entrar na tabela "Quem mais tem acesso" da política de privacidade;
+(2) snapshot automático do provedor guarda mais de 7 dias, então não serve sem ajustar a política. Sem
+`BACKUP_REMOTO`, o log avisa "sem cópia fora da VPS" todo dia.
+
+Restaurar um banco de verdade:
 
 ```bash
 docker exec -i hubbia-db pg_restore -U hub -d hubbia_ana --clean --if-exists < /var/backups/hubbia/hubbia_ana-2026-12-01.dump
 ```
+
+**Retenção do texto das chamadas de IA:** o prompt de cada chamada (que tem o que a pessoa escreveu) fica em
+`tick_execucoes` por 30 dias (`RETENCAO_TEXTO_EXECUCOES_DIAS`); depois o backend apaga o texto sozinho, uma vez por
+dia, e mantém só custo, tokens, duração e erro.
 
 ## 6. Atualizar o código de todos
 

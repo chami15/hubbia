@@ -193,6 +193,25 @@ export function adicionarAgente(sim: Simulacao, id: AgenteId, agora: number, o: 
   }
 }
 
+/**
+ * Conclui a chegada na hora (movimento reduzido): sai do elevador e senta na própria mesa, como na
+ * primeira carga da página. Quem está almoçando fora não volta antes da hora — só a chegada de
+ * contratação/mudança conclui aqui.
+ */
+export function concluirChegada(sim: Simulacao, a: AgenteVivo, agora: number): void {
+  if (!a.chegando || a.almoco === 'fora') return;
+  a.chegando = false;
+  a.caminho = [];
+  a.embarcouEm = undefined;
+  const mesa = a.casa === sim.predio.andar.id ? mesaDe(sim.predio, a.def.id) : undefined;
+  if (mesa) {
+    a.destino = mesa;
+    sim.ocupado.set(mesa.id, a.def.id);
+    chegou(sim, a, agora);
+  }
+  a.ate = agora + entre(sim.rnd, [3000, 20000]);
+}
+
 /** Dispensa um agente: ele larga o que estava fazendo e vai para o elevador. */
 export function dispensarAgente(sim: Simulacao, id: AgenteId, agora: number): void {
   const a = sim.agentes.find((x) => x.def.id === id);
@@ -345,6 +364,25 @@ export function falar(sim: Simulacao, quem: AgenteId, linhas: string[], agora: n
     if (v !== a && interlocutor && v.fala && v.fala.ate > agora) v.fala.ate = agora;
   }
   return true;
+}
+
+/**
+ * Conclui a visita na hora (movimento reduzido): o balão sai onde o visitante está, a visita se
+ * encerra e o anfitrião é solto — sem isto ele ficava "visitando" para sempre na cena congelada,
+ * recusando novas visitas, e a mensagem nunca virava balão.
+ */
+export function concluirVisita(sim: Simulacao, a: AgenteVivo, linhas: string[], agora: number): void {
+  if (a.visita) soltarAnfitriao(sim, a);
+  a.visita = undefined;
+  a.viagem = undefined;
+  a.caminho = [];
+  if (a.destino?.id.startsWith('visita:')) {
+    if (sim.ocupado.get(a.destino.id) === a.def.id) sim.ocupado.delete(a.destino.id);
+    a.destino = undefined;
+  }
+  a.fala = { linhas, ate: agora + duracaoDaFala(linhas) };
+  if (a.casa === sim.predio.andar.id) a.voltarParaMesa = true;
+  a.ate = a.fala.ate + 800;
 }
 
 /** Quem está visitando quem agora (para a resposta virar balão em vez de outra visita). */

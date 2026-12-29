@@ -19,7 +19,7 @@ import { ANDARES, andarPorId, type AndarDef, type AndarId } from './andares'
 import { DESMONTE_MS, OBRA_MS, montarPredio, vagaDaAmpliacao, vizinhasPossiveis, type Ampliacoes, type Obra, type Predio } from './predio'
 import { SALAS } from './salas'
 import {
-  adicionarAgente, atividadeDe, criarSimulacao, dispensarAgente, falar, mudarStatus, passo, receberViajante, sairDaArea, viajar, visitar, visitando,
+  adicionarAgente, atividadeDe, concluirChegada, concluirVisita, criarSimulacao, dispensarAgente, falar, mudarStatus, passo, receberViajante, sairDaArea, viajar, visitar, visitando,
   type AgenteVivo, type Simulacao, type Status,
 } from './sim'
 
@@ -279,6 +279,97 @@ export function dispensar(ed: Edificio, id: AgenteId, agora: number): void {
   }
   const andar = andarAtual(ed, id)
   if (andar !== undefined && andar !== null) dispensarAgente((ed.andares.get(andar) as AndarVivo).sim, id, agora)
+}
+
+/**
+ * Conclui na hora quem está indo embora (dispensado): some do prédio e a sala desmonta de uma vez,
+ * liberando a vaga. É o caminho do movimento reduzido — com a simulação congelada ninguém chega ao
+ * elevador, e sem isto o dispensado ficava "indo embora" para sempre. Sem ninguém saindo, não faz nada.
+ */
+export function concluirDispensas(ed: Edificio, agora: number): void {
+  const saindo = new Set<AgenteId>()
+  for (const an of todos(ed)) for (const a of an.sim.agentes) if (a.saindo) saindo.add(a.def.id)
+  for (const v of ed.emViagem) if (v.a.saindo) saindo.add(v.a.def.id)
+  if (!saindo.size) return
+  ed.t = agora
+  for (const an of todos(ed)) an.sim.agentes = an.sim.agentes.filter((a) => !saindo.has(a.def.id))
+  ed.emViagem = ed.emViagem.filter((v) => !saindo.has(v.a.def.id))
+  for (const id of saindo) aoSair(ed, id)
+  // a desmontagem das salas deles também é instantânea (senão a vaga nunca libera com a cena congelada)
+  for (const an of todos(ed)) {
+    let mudou = false
+    for (const [i, o] of [...an.obras]) {
+      const dono = an.vagas[i]
+      const ampliacaoDe = an.ampliadas[i]
+      if (o.tipo !== 'desmontar' || !((dono && saindo.has(dono)) || (ampliacaoDe && ampliacaoDe !== 'copa' && saindo.has(ampliacaoDe)))) continue
+      an.obras.delete(i)
+      if (ampliacaoDe !== undefined) delete an.ampliadas[i]
+      else an.vagas[i] = null
+      mudou = true
+    }
+    if (mudou) remontar(ed, an)
+  }
+  avisar(ed)
+}
+
+/**
+ * Conclui na hora as transições do prédio (movimento reduzido): dispensa, contratação, mudança de
+ * andar, viagem de elevador e obras. Com a simulação congelada nenhuma delas anda sozinha — sem
+ * isto o contratado nunca aparece, quem muda de andar nunca embarca e a obra nunca acaba.
+ * Visita também conclui: o balão sai na hora onde o visitante está, sem viajar.
+ */
+export function concluirTransicoes(ed: Edificio, agora: number): void {
+  concluirDispensas(ed, agora)
+  // o mundo chama a cada quadro reduzido: sem transição pendente, não mexe (nem avisa vagas à toa)
+  const pendente =
+    ed.emViagem.length > 0 ||
+    todos(ed).some(
+      (an) =>
+        an.obras.size > 0 ||
+        an.sim.agentes.some(
+          (a) => (a.chegando && a.almoco !== 'fora') || a.visita || a.viagem?.visita || (a.casa !== an.def.id && !a.saindo && ed.andares.get(a.casa)?.vagas.includes(a.def.id)),
+        ),
+    )
+  if (!pendente) return
+  ed.t = agora
+  // visita não viaja na cena congelada: o balão sai na hora onde o visitante está e a visita encerra
+  for (const v of [...ed.emViagem]) {
+    if (!v.a.viagem?.visita) continue
+    ed.emViagem.splice(ed.emViagem.indexOf(v), 1)
+    const origem = ed.andares.get(v.de) as AndarVivo
+    const linhas = v.a.viagem.visita.linhas
+    receberViajante(origem.sim, v.a, agora)
+    concluirVisita(origem.sim, v.a, linhas, agora)
+  }
+  for (const an of todos(ed)) {
+    for (const a of an.sim.agentes) {
+      if (a.visita) concluirVisita(an.sim, a, a.visita.linhas, agora)
+      else if (a.viagem?.visita) concluirVisita(an.sim, a, a.viagem.visita.linhas, agora)
+    }
+  }
+  // quem já embarcou chega ao destino
+  for (const v of [...ed.emViagem]) {
+    ed.emViagem.splice(ed.emViagem.indexOf(v), 1)
+    const destino = ed.andares.get(v.a.viagem?.andar ?? v.de) ?? ed.andares.get(v.de)
+    if (destino) receberViajante(destino.sim, v.a, agora)
+  }
+  // mudança de andar pendente: a sala nova já está reservada no destino (visita não reserva vaga)
+  for (const an of todos(ed)) {
+    for (const a of [...an.sim.agentes]) {
+      if (a.casa === an.def.id || a.saindo) continue
+      const destino = ed.andares.get(a.casa)
+      if (!destino || !destino.vagas.includes(a.def.id)) continue
+      an.sim.agentes = an.sim.agentes.filter((x) => x !== a)
+      desmontarSala(ed, an, a.def.id, agora)
+      a.viagem = { andar: a.casa }
+      receberViajante(destino.sim, a, agora)
+    }
+  }
+  // obras acabam de uma vez (construir e desmontar)
+  fecharObras(ed, agora + Math.max(OBRA_MS, DESMONTE_MS))
+  // quem estava chegando aparece (sentado na própria mesa, se a casa é este andar)
+  for (const an of todos(ed)) for (const a of an.sim.agentes) concluirChegada(an.sim, a, agora)
+  avisar(ed)
 }
 
 /** Fecha as obras que terminaram (a desmontagem só libera a vaga no fim, quando a sala já sumiu). */

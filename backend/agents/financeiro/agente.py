@@ -9,10 +9,10 @@ chamada estruturada única, sem loop.
 import json
 
 from dotenv import load_dotenv
-from langchain.chat_models import init_chat_model
 from pydantic import BaseModel, Field
 
 from agents._shared.execucoes import cronometrar, registrar_execucao
+from agents._shared.modelo import criar_modelo
 from config import settings
 
 load_dotenv()
@@ -63,7 +63,7 @@ _model = None
 def _get_model():
     global _model
     if _model is None:
-        base = init_chat_model(f"openai:{settings.llm_model_strong}", temperature=0.3)
+        base = criar_modelo(settings.llm_model_strong, 0.3)
         _model = base.with_structured_output(AnaliseFinanceira, include_raw=True)
     return _model
 

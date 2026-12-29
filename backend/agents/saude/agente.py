@@ -15,11 +15,11 @@ import json
 from typing import Literal
 
 from dotenv import load_dotenv
-from langchain.chat_models import init_chat_model
 from langchain_core.messages import HumanMessage
 from pydantic import BaseModel, Field
 
 from agents._shared.execucoes import cronometrar, registrar_execucao
+from agents._shared.modelo import criar_modelo
 from config import settings
 
 load_dotenv()
@@ -143,7 +143,7 @@ _model_relatorio = None
 def _get_model_macro():
     global _model_macro
     if _model_macro is None:
-        base = init_chat_model(f"openai:{settings.llm_model_cheap}", temperature=0.2)
+        base = criar_modelo(settings.llm_model_cheap, 0.2)
         _model_macro = base.with_structured_output(EstimativaRefeicao, include_raw=True)
     return _model_macro
 
@@ -151,7 +151,7 @@ def _get_model_macro():
 def _get_model_plano():
     global _model_plano
     if _model_plano is None:
-        base = init_chat_model(f"openai:{settings.llm_model_strong}", temperature=0.3)
+        base = criar_modelo(settings.llm_model_strong, 0.3)
         _model_plano = base.with_structured_output(PlanoDietaGerado, include_raw=True)
     return _model_plano
 
@@ -159,7 +159,7 @@ def _get_model_plano():
 def _get_model_relatorio():
     global _model_relatorio
     if _model_relatorio is None:
-        base = init_chat_model(f"openai:{settings.llm_model_strong}", temperature=0.3)
+        base = criar_modelo(settings.llm_model_strong, 0.3)
         _model_relatorio = base.with_structured_output(RelatorioSaudeGerado, include_raw=True)
     return _model_relatorio
 

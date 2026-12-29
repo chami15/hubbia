@@ -12,10 +12,10 @@ import json
 from typing import Literal
 
 from dotenv import load_dotenv
-from langchain.chat_models import init_chat_model
 from pydantic import BaseModel, Field
 
 from agents._shared.execucoes import cronometrar, registrar_execucao
+from agents._shared.modelo import criar_modelo
 from config import settings
 
 load_dotenv()
@@ -182,7 +182,7 @@ _modelos: dict = {}
 def _get_model(saida=None):
     saida = saida or OrganizacaoLote
     if saida not in _modelos:
-        base = init_chat_model(f"openai:{settings.llm_model_cheap}", temperature=0.1)
+        base = criar_modelo(settings.llm_model_cheap, 0.1)
         _modelos[saida] = base.with_structured_output(saida, include_raw=True)
     return _modelos[saida]
 

@@ -36,6 +36,7 @@ import { personalidadeDe } from '../predio/personalidade'
 import { planejarEncontros } from '../predio/encontros'
 import { afinidadesDoServidor } from '../predio/relacoes'
 import type { RodadaProcessada } from '../../types/interacao'
+import { FronteiraDeErro } from '../comum/FronteiraDeErro'
 
 // chunks próprios: o modal e o tutorial só baixam quando aparecem (o tutorial traz as peças pixel da Pauta)
 const ModalFeedback = lazy(() => import('../feedback/ModalFeedback').then((m) => ({ default: m.ModalFeedback })))
@@ -476,6 +477,7 @@ export function Escritorio() {
           />
         )}
         {painel?.tipo === 'maquinas' && idLigado('motriz', ligados) && <PainelSalaDeMaquinas aoFechar={() => setPainel(null)} />}
+        <FronteiraDeErro>
         <Suspense fallback={null}>
         {feedbackAberto && <ModalFeedback painel={painelDoContexto(painel)} aoFechar={() => setFeedbackAberto(false)} />}
         {tutorial !== null && !feedbackAberto && (
@@ -492,6 +494,7 @@ export function Escritorio() {
           />
         )}
         </Suspense>
+        </FronteiraDeErro>
         {painel?.tipo === 'predio' && mundo && (
           <PainelPredio
             mundo={mundo}

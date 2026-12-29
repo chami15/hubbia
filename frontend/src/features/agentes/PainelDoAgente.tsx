@@ -3,6 +3,7 @@ import { AGENTES, ehConceito } from '../predio/agentes'
 import { useAgentes } from '../../hooks/useAgentes'
 import { PainelAgente, type LarguraPainel } from './PainelAgente'
 import { EsqueletoPainel } from './EsqueletoPainel'
+import { FronteiraDeErro } from '../comum/FronteiraDeErro'
 import { SeDaBemCom } from './SeDaBemCom'
 import { HumorDoAgente } from './HumorDoAgente'
 import { OrcamentoDoAgente } from './OrcamentoDoAgente'
@@ -70,6 +71,7 @@ export function PainelDoAgente({ agenteId, aoFechar }: Props) {
         </>
       }
     >
+      <FronteiraDeErro key={agenteId}>
       <Suspense fallback={<EsqueletoPainel />}>
         {agenteId === 'agenda' && <PainelAgenda agente={agente} />}
         {agenteId === 'vita' && <PainelSaude />}
@@ -79,6 +81,7 @@ export function PainelDoAgente({ agenteId, aoFechar }: Props) {
         {agenteId === 'safra' && <PainelSafra />}
         {ehConceito(agente) && <PainelConceito nome={agente.nome} funcao={agente.funcao} />}
       </Suspense>
+      </FronteiraDeErro>
     </PainelAgente>
   )
 }

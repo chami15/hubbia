@@ -1,12 +1,12 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { QueryClientProvider } from '@tanstack/react-query'
 import './index.css'
 import App from './App.tsx'
+import { criarQueryClient } from './api/queryClient'
 
-// Uma instância só pro app inteiro — é o "cofre" do cache de dados do
-// servidor (agentes, mensagens, etc). Criada uma vez, nunca recriada.
-const queryClient = new QueryClient()
+// Criada uma vez, nunca recriada (padrões em api/queryClient.ts).
+const queryClient = criarQueryClient()
 
 function montarApp() {
   createRoot(document.getElementById('root')!).render(

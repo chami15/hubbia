@@ -51,10 +51,15 @@ def test_texto_nunca_vira_html_cru():
     assert gerar.para_html("um <script>alert(1)</script> e **ok**") == "<p>um &lt;script&gt;alert(1)&lt;/script&gt; e <strong>ok</strong></p>"
 
 
-def test_avisa_campo_por_preencher(tmp_path):
-    avisos = gerar.gerar(tmp_path)
-    assert any("[NOME COMPLETO]" in a for a in avisos)
+def test_avisa_campo_por_preencher():
+    # Antes o teste usava o doc real, que tinha os campos em branco; preenchido (29/12), ele quebrou sem bug nenhum.
+    assert "[NOME COMPLETO]" in gerar.campos_por_preencher("mantido por **[NOME COMPLETO]**, contato [E-MAIL DE CONTATO]")
     assert gerar.campos_por_preencher("Versão de 01/12/2026, contato a@b.c") == []
+
+
+def test_politica_publicada_sem_campo_por_preencher(tmp_path):
+    # O doc já está no ar em hubbia.ia.br/privacidade: um campo em branco voltando seria visto por todo mundo.
+    assert gerar.gerar(tmp_path) == []
 
 
 def test_doc_sem_separador_e_recusado():

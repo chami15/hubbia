@@ -24,6 +24,10 @@ DEVICE_CODE_URL = "https://github.com/login/device/code"
 ACCESS_TOKEN_URL = "https://github.com/login/oauth/access_token"
 
 
+# Sem timeout o requests espera para sempre (issue #37); aqui é manual, mas a correção é a mesma do github_client.
+TEMPO_LIMITE_S = (5, 15)
+
+
 def main() -> None:
     if not settings.github_client_id:
         raise RuntimeError("GITHUB_CLIENT_ID não configurado no .env — crie um OAuth App no GitHub primeiro.")
@@ -32,6 +36,7 @@ def main() -> None:
         DEVICE_CODE_URL,
         data={"client_id": settings.github_client_id, "scope": settings.github_oauth_scope},
         headers={"Accept": "application/json"},
+        timeout=TEMPO_LIMITE_S,
     )
     resposta.raise_for_status()
     dados = resposta.json()
@@ -58,6 +63,7 @@ def main() -> None:
                     "grant_type": "urn:ietf:params:oauth:grant-type:device_code",
                 },
                 headers={"Accept": "application/json"},
+                timeout=TEMPO_LIMITE_S,
             )
             resposta_token.raise_for_status()
             resultado = resposta_token.json()

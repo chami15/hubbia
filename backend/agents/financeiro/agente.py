@@ -9,11 +9,12 @@ chamada estruturada única, sem loop.
 import json
 
 from dotenv import load_dotenv
-from langchain.chat_models import init_chat_model
 from pydantic import BaseModel, Field
 
 from agents._shared.execucoes import cronometrar, registrar_execucao
+from agents._shared.modelo import criar_modelo
 from config import settings
+from utils.erros import erro_de_ia
 
 load_dotenv()
 
@@ -63,7 +64,7 @@ _model = None
 def _get_model():
     global _model
     if _model is None:
-        base = init_chat_model(f"openai:{settings.llm_model_strong}", temperature=0.3)
+        base = criar_modelo(settings.llm_model_strong, 0.3)
         _model = base.with_structured_output(AnaliseFinanceira, include_raw=True)
     return _model
 
@@ -91,7 +92,7 @@ async def gerar_analise(dados_calculados: dict) -> dict:
                 erro=f"falha na chamada: {exc}",
                 duracao_ms=t.ms,
             )
-            raise RuntimeError(f"Falha ao chamar o modelo: {exc}") from exc
+            raise erro_de_ia("gerar o relatório", exc, "financeiro") from exc
 
     if resultado.get("parsing_error"):
         registrar_execucao(

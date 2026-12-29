@@ -8,6 +8,7 @@ from datetime import date, datetime
 from decimal import Decimal, InvalidOperation, localcontext
 
 import requests
+from utils.erros import TENTE_DE_NOVO, erro_de_provedor
 
 URL = "https://api.bcb.gov.br/dados/serie/bcdata.sgs.12/dados/ultimos/1?formato=json"
 TEMPO_LIMITE_S = 5
@@ -41,4 +42,4 @@ def buscar_cdi() -> tuple[Decimal, date]:
         resposta.raise_for_status()
         return interpretar(resposta.json())
     except (requests.RequestException, ValueError) as exc:
-        raise RuntimeError(f"Não consegui buscar o CDI no Banco Central: {exc}") from exc
+        raise erro_de_provedor(f"Não consegui buscar o CDI no Banco Central agora. {TENTE_DE_NOVO}", exc, "banco_central") from exc

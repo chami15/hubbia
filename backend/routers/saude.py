@@ -13,6 +13,7 @@ from pydantic import BaseModel, Field
 
 from resolvers import saude as resolver
 from routers.upload import ler_upload_com_limite
+from utils.erros import http_de_runtime
 
 router = APIRouter(prefix="/saude", tags=["saude"])
 
@@ -110,7 +111,7 @@ async def registrar_refeicao_texto(corpo: RefeicaoTextoInput):
     try:
         return await resolver.registrar_refeicao_texto(corpo.tipo_refeicao, corpo.descricao)
     except (RuntimeError, ValueError) as exc:
-        raise HTTPException(status_code=422, detail=str(exc))
+        raise http_de_runtime(exc)
 
 
 @router.post("/refeicao/foto")
@@ -127,7 +128,7 @@ async def registrar_refeicao_foto(
     try:
         return await resolver.registrar_refeicao_foto(tipo_refeicao, conteudo, arquivo.content_type, legenda)
     except (RuntimeError, ValueError) as exc:
-        raise HTTPException(status_code=422, detail=str(exc))
+        raise http_de_runtime(exc)
 
 
 @router.get("/ficha-treino")
@@ -145,7 +146,7 @@ async def gerar_plano_dieta():
     try:
         return await resolver.gerar_plano_dieta()
     except RuntimeError as exc:
-        raise HTTPException(status_code=422, detail=str(exc))
+        raise http_de_runtime(exc)
 
 
 @router.get("/plano-dieta/atual")
@@ -163,7 +164,7 @@ async def gerar_relatorio_semanal():
     except ValueError as exc:
         raise HTTPException(status_code=409, detail=str(exc))
     except RuntimeError as exc:
-        raise HTTPException(status_code=422, detail=str(exc))
+        raise http_de_runtime(exc)
 
 
 @router.get("/relatorio/semana-atual")

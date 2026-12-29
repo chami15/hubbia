@@ -4,8 +4,13 @@
 // existem em UM lugar.
 import axios from 'axios'
 
+// Sem timeout, uma chamada pendurada deixava o botão girando para sempre (issue #45). 75 s: acima do teto de uma chamada
+// de IA no backend (LLM_TIMEOUT_SEGUNDOS=60), para o erro claro do backend chegar antes deste.
+export const TEMPO_LIMITE_MS = 75_000
+
 export const api = axios.create({
   baseURL: import.meta.env.VITE_API_URL,
+  timeout: TEMPO_LIMITE_MS,
   headers: {
     'Content-Type': 'application/json',
   },
@@ -22,6 +27,9 @@ export const api = axios.create({
 //   3. último recurso
 export function mensagemDeErro(erro: unknown): string {
   if (axios.isAxiosError(erro)) {
+    if (erro.code === 'ECONNABORTED' || erro.code === 'ETIMEDOUT') {
+      return 'O servidor demorou demais para responder. Tente de novo em instantes.'
+    }
     if (!erro.response) {
       // sem resposta = nem chegou no servidor. O caso mais comum de
       // longe é o backend não estar rodando — vale dizer isso em vez

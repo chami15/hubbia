@@ -51,8 +51,8 @@ class TestCronometro:
 class TestSemChaveDaOpenAI:
     def test_regressao_sem_chave_virava_500_sem_explicacao(self, client):
         # Sem OPENAI_API_KEY o erro sai ao criar o modelo (antes do try de cada agente) e é `OpenAIError`, que nenhum
-        # router tratava: 500 cru, que o navegador mostra como "não consegui falar com o servidor". Agora vira 422 com
-        # a causa e o que fazer, em todas as rotas de uma vez (tratador único no main.py).
+        # router tratava: 500 cru, que o navegador mostra como "não consegui falar com o servidor". Agora vira erro com
+        # frase clara, em todas as rotas de uma vez (tratador único no main.py).
         from openai import OpenAIError
 
         from agents.saude import agente as agente_saude
@@ -61,5 +61,8 @@ class TestSemChaveDaOpenAI:
         saude.salvar_perfil(_perfil_padrao())
         with patch.object(agente_saude, "_get_model_macro", side_effect=OpenAIError("Missing credentials")):
             r = client.post("/saude/refeicao/texto", json={"tipo_refeicao": "almoco", "descricao": "arroz e feijão"})
-        assert r.status_code == 422
-        assert "OPENAI_API_KEY" in r.json()["detail"]
+        # Desde a #40: 502 (falha do serviço de fora) com frase limpa; o "confira a OPENAI_API_KEY no backend/.env" saiu
+        # da tela (o testador não tem .env) e a causa crua vai para o log do servidor.
+        assert r.status_code == 502
+        detail = r.json()["detail"]
+        assert "Tente de novo" in detail and "Missing credentials" not in detail

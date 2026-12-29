@@ -15,12 +15,13 @@ import json
 from typing import Literal
 
 from dotenv import load_dotenv
-from langchain.chat_models import init_chat_model
 from langchain_core.messages import HumanMessage
 from pydantic import BaseModel, Field
 
 from agents._shared.execucoes import cronometrar, registrar_execucao
+from agents._shared.modelo import criar_modelo
 from config import settings
+from utils.erros import erro_de_ia, saida_fora_do_formato
 
 load_dotenv()
 
@@ -143,7 +144,7 @@ _model_relatorio = None
 def _get_model_macro():
     global _model_macro
     if _model_macro is None:
-        base = init_chat_model(f"openai:{settings.llm_model_cheap}", temperature=0.2)
+        base = criar_modelo(settings.llm_model_cheap, 0.2)
         _model_macro = base.with_structured_output(EstimativaRefeicao, include_raw=True)
     return _model_macro
 
@@ -151,7 +152,7 @@ def _get_model_macro():
 def _get_model_plano():
     global _model_plano
     if _model_plano is None:
-        base = init_chat_model(f"openai:{settings.llm_model_strong}", temperature=0.3)
+        base = criar_modelo(settings.llm_model_strong, 0.3)
         _model_plano = base.with_structured_output(PlanoDietaGerado, include_raw=True)
     return _model_plano
 
@@ -159,7 +160,7 @@ def _get_model_plano():
 def _get_model_relatorio():
     global _model_relatorio
     if _model_relatorio is None:
-        base = init_chat_model(f"openai:{settings.llm_model_strong}", temperature=0.3)
+        base = criar_modelo(settings.llm_model_strong, 0.3)
         _model_relatorio = base.with_structured_output(RelatorioSaudeGerado, include_raw=True)
     return _model_relatorio
 
@@ -183,7 +184,7 @@ def _extrair_resultado(resultado: dict, barato: bool, prompt: str | None = None,
             erro=f"parsing_error: {resultado['parsing_error']}",
             duracao_ms=duracao_ms,
         )
-        raise RuntimeError(f"Saída fora do formato esperado: {resultado['parsing_error']}")
+        raise saida_fora_do_formato(resultado["parsing_error"], "saude")
 
     raw = resultado["raw"]
     usage = getattr(raw, "usage_metadata", None) or {}
@@ -290,7 +291,7 @@ async def estimar_macros_texto(descricao: str, tipo_refeicao: str, perfil: dict)
                 especialidade=_ESPECIALIDADE, modelo=settings.llm_model_cheap, contexto_prompt=prompt,
                 erro=f"falha na chamada: {exc}", duracao_ms=t.ms,
             )
-            raise RuntimeError(f"Falha ao chamar o modelo de estimativa: {exc}") from exc
+            raise erro_de_ia("estimar a refeição", exc, "saude") from exc
 
     saida = _extrair_resultado(resultado, barato=True, prompt=prompt, duracao_ms=t.ms)
     saida["dado"] = _corrigir_consistencia(_exigir_alimento_identificado(saida["dado"]))
@@ -318,7 +319,7 @@ async def estimar_macros_foto(imagem_base64: str, mime_type: str, tipo_refeicao:
                 especialidade=_ESPECIALIDADE, modelo=settings.llm_model_cheap, contexto_prompt=prompt_texto,
                 erro=f"falha na chamada: {exc}", duracao_ms=t.ms,
             )
-            raise RuntimeError(f"Falha ao chamar o modelo de estimativa: {exc}") from exc
+            raise erro_de_ia("estimar a refeição", exc, "saude") from exc
 
     # só o texto vai pro registro — a imagem em base64 encheria
     # `contexto_prompt` de bytes que ninguém vai reler
@@ -338,7 +339,7 @@ async def gerar_plano_dieta(perfil: dict) -> dict:
                 especialidade=_ESPECIALIDADE, modelo=settings.llm_model_strong, contexto_prompt=prompt,
                 erro=f"falha na chamada: {exc}", duracao_ms=t.ms,
             )
-            raise RuntimeError(f"Falha ao chamar o modelo de plano de dieta: {exc}") from exc
+            raise erro_de_ia("montar o plano de dieta", exc, "saude") from exc
 
     saida = _extrair_resultado(resultado, barato=False, prompt=prompt, duracao_ms=t.ms)
     saida["dado"] = _corrigir_consistencia_plano(saida["dado"])
@@ -358,5 +359,5 @@ async def gerar_relatorio_semanal(dados_semana: dict) -> dict:
                 especialidade=_ESPECIALIDADE, modelo=settings.llm_model_strong, contexto_prompt=prompt,
                 erro=f"falha na chamada: {exc}", duracao_ms=t.ms,
             )
-            raise RuntimeError(f"Falha ao chamar o modelo de relatório: {exc}") from exc
+            raise erro_de_ia("gerar o relatório", exc, "saude") from exc
     return _extrair_resultado(resultado, barato=False, prompt=prompt, duracao_ms=t.ms)

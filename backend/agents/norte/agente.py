@@ -13,11 +13,12 @@ import json
 from typing import Literal
 
 from dotenv import load_dotenv
-from langchain.chat_models import init_chat_model
 from pydantic import BaseModel, Field
 
 from agents._shared.execucoes import cronometrar, registrar_execucao
+from agents._shared.modelo import criar_modelo
 from config import settings
+from utils.erros import erro_de_ia, saida_fora_do_formato
 
 # Chave de junção com a linha em `agentes` — `registrar_execucao`
 # resolve o id numérico por ela.
@@ -123,7 +124,7 @@ _model_card = None
 def _get_model_scan():
     global _model_scan
     if _model_scan is None:
-        base = init_chat_model(f"openai:{settings.llm_model_cheap}", temperature=0.2)
+        base = criar_modelo(settings.llm_model_cheap, 0.2)
         _model_scan = base.with_structured_output(EscaneamentoProjeto, include_raw=True)
     return _model_scan
 
@@ -131,7 +132,7 @@ def _get_model_scan():
 def _get_model_card():
     global _model_card
     if _model_card is None:
-        base = init_chat_model(f"openai:{settings.llm_model_strong}", temperature=0.4)
+        base = criar_modelo(settings.llm_model_strong, 0.4)
         _model_card = base.with_structured_output(CardGerado, include_raw=True)
     return _model_card
 
@@ -155,7 +156,7 @@ def _extrair_resultado(resultado: dict, barato: bool, prompt: str | None = None,
             erro=f"parsing_error: {resultado['parsing_error']}",
             duracao_ms=duracao_ms,
         )
-        raise RuntimeError(f"Saída fora do formato esperado: {resultado['parsing_error']}")
+        raise saida_fora_do_formato(resultado["parsing_error"], "norte")
 
     raw = resultado["raw"]
     usage = getattr(raw, "usage_metadata", None) or {}
@@ -201,7 +202,7 @@ async def escanear_projeto(arvore_raiz: list[dict], readme: str | None, manifest
                 especialidade=_ESPECIALIDADE, modelo=settings.llm_model_cheap, contexto_prompt=prompt,
                 erro=f"falha na chamada: {exc}", duracao_ms=t.ms,
             )
-            raise RuntimeError(f"Falha ao chamar o modelo de escaneamento: {exc}") from exc
+            raise erro_de_ia("analisar o repositório", exc, "norte") from exc
 
     saida = _extrair_resultado(resultado, barato=True, prompt=prompt, duracao_ms=t.ms)
     # Trunca deterministicamente — não confia só na instrução de prompt
@@ -225,5 +226,5 @@ async def gerar_card(contexto_projeto: dict, mudancas_recentes: dict, historico_
                 especialidade=_ESPECIALIDADE, modelo=settings.llm_model_strong, contexto_prompt=prompt,
                 erro=f"falha na chamada: {exc}", duracao_ms=t.ms,
             )
-            raise RuntimeError(f"Falha ao chamar o modelo de geração de card: {exc}") from exc
+            raise erro_de_ia("gerar o card", exc, "norte") from exc
     return _extrair_resultado(resultado, barato=False, prompt=prompt, duracao_ms=t.ms)

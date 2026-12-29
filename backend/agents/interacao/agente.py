@@ -11,11 +11,12 @@ uma mensagem vai ser gerada de verdade.
 import json
 
 from dotenv import load_dotenv
-from langchain.chat_models import init_chat_model
 from pydantic import BaseModel, Field
 
 from agents._shared.execucoes import cronometrar, registrar_execucao
+from agents._shared.modelo import criar_modelo
 from config import settings
+from utils.erros import erro_de_ia, saida_fora_do_formato
 
 load_dotenv()
 
@@ -50,7 +51,7 @@ _model_social = None
 def _get_model_social():
     global _model_social
     if _model_social is None:
-        base = init_chat_model(f"openai:{settings.llm_model_cheap}", temperature=0.8)
+        base = criar_modelo(settings.llm_model_cheap, 0.8)
         _model_social = base.with_structured_output(MensagemSocialGerada, include_raw=True)
     return _model_social
 
@@ -75,7 +76,7 @@ def _extrair_resultado(resultado: dict, especialidade: str, prompt: str | None =
             erro=f"parsing_error: {resultado['parsing_error']}",
             duracao_ms=duracao_ms,
         )
-        raise RuntimeError(f"Saída fora do formato esperado: {resultado['parsing_error']}")
+        raise saida_fora_do_formato(resultado["parsing_error"], "interacao")
 
     raw = resultado["raw"]
     usage = getattr(raw, "usage_metadata", None) or {}
@@ -172,6 +173,6 @@ async def gerar_mensagem_social(
                 erro=f"falha na chamada: {exc}",
                 duracao_ms=t.ms,
             )
-            raise RuntimeError(f"Falha ao chamar o modelo de mensagem social: {exc}") from exc
+            raise erro_de_ia("escrever a mensagem", exc, "interacao") from exc
 
     return _extrair_resultado(resultado, especialidade_remetente, prompt, duracao_ms=t.ms)

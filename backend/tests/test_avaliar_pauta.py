@@ -53,3 +53,27 @@ def test_sem_chamar_nao_gasta(monkeypatch, capsys):
     monkeypatch.setattr("sys.argv", ["avaliar_pauta"])
     assert av.main() == 0
     assert "Rode com --chamar" in capsys.readouterr().out
+
+
+def test_regressao_caso_ambiguo_com_uma_tarefa_so_reprovava_o_modelo_certo():
+    # O caso "o servidor caiu de novo" tinha UMA tarefa com o termo "servidor". O prompt manda perguntar só quando há
+    # mais de uma tarefa possível, então o modelo acertou ao decidir e o caso o reprovou (rodada na VPS, 29/12).
+    # Caso de dúvida tem de ter um termo do texto em pelo menos duas tarefas.
+    for caso in (c for c in av.CASOS if c.duvida):
+        texto = caso.texto.lower()
+        possiveis = [t for t in av.TAREFAS if any(termo.lower() in texto for termo in t["termos"])]
+        assert len(possiveis) >= 2, f"{caso.nome}: só {len(possiveis)} tarefa possível, não é ambíguo"
+
+
+def test_regressao_script_saia_sem_fechar_o_banco(monkeypatch):
+    # Com --chamar, o pool de conexões ficava aberto: no fim, ~10 s parado e "couldn't stop thread pool-1-worker".
+    fechou = []
+
+    async def rodar_falso():
+        return 0
+
+    monkeypatch.setattr(av, "_rodar", rodar_falso)
+    monkeypatch.setattr("utils.connection.close_pool", lambda: fechou.append(1))
+    monkeypatch.setattr("sys.argv", ["avaliar_pauta", "--chamar"])
+    assert av.main() == 0
+    assert fechou == [1]

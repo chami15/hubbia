@@ -24,6 +24,9 @@ TAREFAS = [
     {"id": 11, "frente": "trabalho", "titulo": "Relatório trimestral de vendas", "termos": ["relatório", "vendas", "trimestre"]},
     {"id": 12, "frente": "trabalho", "titulo": "Migrar o servidor de e-mail", "termos": ["e-mail", "servidor", "migração"]},
     {"id": 21, "frente": "pessoal", "titulo": "Renovar o passaporte", "termos": ["passaporte", "polícia federal"]},
+    # "servidor" em duas frentes, de propósito: é o que torna "o servidor caiu de novo" ambíguo de verdade (o prompt só
+    # pede dúvida quando há mais de uma tarefa possível; com uma só, decidir é o certo).
+    {"id": 22, "frente": "pessoal", "titulo": "Arrumar o servidor de casa", "termos": ["servidor", "casa", "Plex"]},
     {"id": 31, "frente": "estudos", "titulo": "Curso de estatística", "termos": ["estatística", "curso", "aula"]},
 ]
 CUSTO_ESTIMADO_POR_CASO_USD = 0.0005  # ~2,5 mil tokens de entrada + 500 de saída no gpt-6-luna (preços de 29/12/2026)
@@ -114,7 +117,12 @@ def main() -> int:
             print(f"- {c.nome}: {c.texto!r}")
         print(f"\n{len(CASOS)} casos, ~US$ {len(CASOS) * CUSTO_ESTIMADO_POR_CASO_USD:.4f} por rodada. Rode com --chamar.")
         return 0
-    return asyncio.run(_rodar())
+    from utils.connection import close_pool
+
+    try:
+        return asyncio.run(_rodar())
+    finally:
+        close_pool()  # sem isto, o pool segurava a saída ~10 s e reclamava "couldn't stop thread pool-1-worker"
 
 
 if __name__ == "__main__":

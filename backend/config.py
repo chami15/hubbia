@@ -61,6 +61,10 @@ class Settings(BaseSettings):
     # Contexto
     contexto_max_tokens: int = 2000
 
+    # Dias que o texto (prompt e saída crua) de cada chamada de LLM fica em tick_execucoes. Depois, só os números
+    # (custo, tokens, duração, erro). 30 = o prazo da política de privacidade para registros técnicos (issue #34).
+    retencao_texto_execucoes_dias: int = 30
+
     # Google Calendar — credentials.json baixado do Cloud Console,
     # token.json gerado na primeira autorização (nenhum dos dois vai pro
     # git). "primary" é o calendário principal da conta autorizada.

@@ -24,7 +24,9 @@ estava logando é pior que log nenhum.
 """
 import time
 from contextlib import contextmanager
+from datetime import date, datetime, timedelta, timezone
 
+from config import settings
 from utils.query_executor import executar_query
 
 
@@ -141,3 +143,31 @@ def registrar_execucao(
         )
     except Exception as exc:  # noqa: BLE001 — ver REGRA CENTRAL no topo
         print(f"[execucoes] AVISO: falha ao registrar execução de {especialidade!r}: {exc}")
+    expurgar_se_preciso()
+
+
+# Retenção do texto (issue #34). O prompt carrega o que a pessoa escreveu (Pauta, finanças, saúde): serve para
+# diagnóstico e para montar casos de qualidade (docs/pauta-casos-de-qualidade.md), não para sempre. Depois de
+# `retencao_texto_execucoes_dias` (30, o mesmo prazo que a política de privacidade promete para registros técnicos),
+# só ficam os números. Roda sozinho, no máximo uma vez por dia, na primeira chamada de LLM do dia e quando o backend
+# sobe: sem cron nem serviço a mais na VPS, e um UPDATE que não custa nada.
+_ultimo_expurgo: date | None = None
+
+
+def expurgar_textos_vencidos(agora: datetime | None = None) -> int:
+    """Apaga prompt/saída das chamadas mais velhas que a janela; devolve quantas linhas mudaram."""
+    agora = agora or datetime.now(timezone.utc)
+    limite = agora - timedelta(days=settings.retencao_texto_execucoes_dias)
+    return executar_query("tick_execucoes:expurgar_textos_antes_de", commit=True, params=(limite,))
+
+
+def expurgar_se_preciso(hoje: date | None = None) -> None:
+    global _ultimo_expurgo
+    hoje = hoje or date.today()
+    if _ultimo_expurgo == hoje:
+        return
+    try:
+        expurgar_textos_vencidos()
+        _ultimo_expurgo = hoje
+    except Exception as exc:  # noqa: BLE001 — como o registro, a retenção nunca derruba o trabalho
+        print(f"[execucoes] AVISO: falha ao expurgar textos antigos: {exc}")

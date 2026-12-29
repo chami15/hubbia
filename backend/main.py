@@ -18,12 +18,14 @@ from fastapi.responses import JSONResponse
 from openai import OpenAIError
 
 from routers import agenda, agentes, financeiro, infra, interacao, mensagens, norte, pauta, relogio, safra, saude, tick
+from agents._shared.execucoes import expurgar_se_preciso
 from utils.connection import close_pool
 from utils.erros import ErroDeProvedor, erro_de_ia
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    expurgar_se_preciso()  # retenção do texto das chamadas de LLM (issue #34); nunca impede o backend de subir
     yield
     close_pool()
 

@@ -156,3 +156,11 @@ SELECT count(*) AS total
 FROM tick_execucoes e
 JOIN agentes a ON a.id = e.agente_id
 WHERE a.especialidade = %s AND e.criado_em >= %s AND NOT e.dry_run;
+
+--QUERY: expurgar_textos_antes_de
+-- Retenção (issue #34): apaga o TEXTO (prompt e saída crua) das chamadas antigas e mantém a linha, com custo, tokens,
+-- duração e erro. O orçamento e a observabilidade seguem funcionando; o dado pessoal da pessoa não fica para sempre.
+UPDATE tick_execucoes
+SET contexto_prompt = NULL, saida_bruta = NULL
+WHERE criado_em < %s
+  AND (contexto_prompt IS NOT NULL OR saida_bruta IS NOT NULL);

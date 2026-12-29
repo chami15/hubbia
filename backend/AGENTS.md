@@ -27,7 +27,7 @@ utils/                  infra compartilhada. Mudou aqui? Teste TODOS os agentes,
 **Padrão A (default):** chamada estruturada única, sem tools. O resolver monta todo o contexto *antes*; o LLM só interpreta/estima/narra.
 
 ```python
-base = init_chat_model(f"openai:{settings.llm_model_cheap}", temperature=0.2)
+base = criar_modelo(settings.llm_model_cheap, 0.2)          # agents/_shared/modelo.py: NUNCA init_chat_model direto
 modelo = base.with_structured_output(MinhaSaida, include_raw=True)   # include_raw=True SEMPRE
 with cronometrar() as t:
     resultado = await modelo.ainvoke(prompt)
@@ -42,6 +42,7 @@ Molde real: `agents/saude/agente.py` (`_extrair_resultado` calcula custo, chama 
 Regras que valem sempre:
 - Modelo barato (`llm_model_cheap`) por padrão; forte só para execução real/relatório.
 - **Nunca retry automático** (cada tentativa é token). Falhou → `RuntimeError` claro; quem decide tentar de novo é o chefe.
+  O SDK da OpenAI repete sozinho 2 vezes se ninguém disser o contrário: por isso todo modelo nasce em `criar_modelo` (retry 0, timeout). `tests/test_modelos_llm.py` reprova quem chamar `init_chat_model` direto.
 - **Todo gasto vai para `tick_execucoes`** via `agents/_shared/execucoes.py::registrar_execucao` (e `cronometrar()` em volta do `ainvoke`). Esse registro
   **nunca pode derrubar o trabalho**: ele engole a própria exceção de propósito. O orçamento diário sai só dessa tabela. Domínio novo que esquece de registrar gasta invisível.
 - Erro da OpenAI que escapa (sem chave, o erro sai ao **criar** o modelo) vira 422 pelo tratador do `main.py`. Mas se o domínio grava estado

@@ -23,12 +23,6 @@ from tests.helpers import resultado_agente
 from utils import agentes_ativos
 from utils.query_executor import executar_query
 
-_MODULOS_COM_LLM = [
-    "agents.agenda.agente", "agents.pauta.agente", "agents.norte.agente", "agents.safra.agente",
-    "agents.saude.agente", "agents.interacao.agente", "agents.financeiro.agente",
-]
-
-
 @pytest.fixture
 def produto(monkeypatch):
     monkeypatch.setattr(settings, "agentes_ativos", "pauta")
@@ -102,9 +96,8 @@ class TestRotas:
 def llm_contado(monkeypatch):
     """Todo caminho de LLM contado: handlers de trabalho, papo social e a criação de modelo em todo módulo de agente."""
     criacoes = MagicMock(side_effect=AssertionError("init_chat_model chamado: caminho de LLM fora dos mocks"))
-    for nome in _MODULOS_COM_LLM:
-        modulo = importlib.import_module(nome)
-        monkeypatch.setattr(modulo, "init_chat_model", criacoes)
+    # Todo agente cria modelo por agents/_shared/modelo.py (test_modelos_llm.py garante): um ponto conta todos.
+    monkeypatch.setattr(importlib.import_module("agents._shared.modelo"), "init_chat_model", criacoes)
 
     handlers = {}
     for esp, h in interacao._HANDLERS_TRABALHO.items():

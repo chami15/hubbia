@@ -13,11 +13,11 @@ from typing import Literal
 
 from dotenv import load_dotenv
 from langchain.agents import create_agent
-from langchain.chat_models import init_chat_model
 from langgraph.errors import GraphRecursionError
 from pydantic import BaseModel, Field
 
 from agents._shared.execucoes import cronometrar, registrar_execucao
+from agents._shared.modelo import criar_modelo
 from agents._shared.guardrails import MAX_TOOL_CALLS, RECURSION_LIMIT, tratar_erros_tools
 from agents.agenda.tools import buscar_eventos, listar_eventos_periodo
 from config import settings
@@ -167,7 +167,7 @@ _agente = None
 def _get_agente():
     global _agente
     if _agente is None:
-        model = init_chat_model(f"openai:{settings.llm_model_cheap}", temperature=0.2)
+        model = criar_modelo(settings.llm_model_cheap, 0.2)
         _agente = create_agent(
             model=model,
             tools=TOOLS,

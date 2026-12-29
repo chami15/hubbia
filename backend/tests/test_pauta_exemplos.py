@@ -17,7 +17,7 @@ def _sql(consulta: str) -> list[dict]:
 
 class TestCriar:
     def test_tres_exemplos_organizados_com_checklist_e_contexto(self):
-        with patch("agents.pauta.agente.init_chat_model") as llm:
+        with patch("agents._shared.modelo.init_chat_model") as llm:
             assert exemplos.criar(date(2026, 12, 2)) == 3
         assert llm.call_count == 0
         frentes = {f["nome"]: f for f in pauta.listar_frentes()}

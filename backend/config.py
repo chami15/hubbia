@@ -21,8 +21,16 @@ class Settings(BaseSettings):
 
     # LLM (OpenAI) — modelos trocáveis por .env
     openai_api_key: str = ""
-    llm_model_cheap: str = "gpt-4o-mini"
-    llm_model_strong: str = "gpt-4o"
+    # gpt-4o-mini/gpt-4o foram deprecados pela OpenAI em 14/10/2026 (substituto indicado: gpt-6-luna; issue #32).
+    # Barato: gpt-6-luna. Forte: gpt-6.1-terra, um degrau acima e ainda mais barato que o gpt-4o era.
+    llm_model_cheap: str = "gpt-6-luna"
+    llm_model_strong: str = "gpt-6.1-terra"
+    # Os dois são modelos de raciocínio: sem isto, pensam em "medium" (tokens de raciocínio pagos e mais lentidão) e,
+    # no Chat Completions, a Agenda (que usa tools) não funciona. "none" deixa o comportamento perto do gpt-4o-mini e
+    # mantém a temperature. Vazio = não manda o parâmetro (para um modelo sem raciocínio posto por .env).
+    llm_reasoning_effort: str = "none"
+    # Teto de uma chamada de LLM, em segundos. Sem ele, uma chamada pendurada segurava o request do chefe (issue #33).
+    llm_timeout_segundos: float = 60.0
 
     # Motor de tick
 
@@ -50,14 +58,16 @@ class Settings(BaseSettings):
     # Preço por 1K tokens (USD) do modelo forte, usado só pra estimar
     # custo_usd nos registros de execução. CONFERIR na página de pricing
     # da OpenAI antes de confiar nesse número — pode estar desatualizado.
-    preco_input_por_1k_forte: float = 0.0025
-    preco_output_por_1k_forte: float = 0.01
+    # Conferido em developers.openai.com/api/docs/pricing em 29/12/2026: gpt-6.1-terra $1,00/$5,00 por 1M (Standard, Short).
+    preco_input_por_1k_forte: float = 0.001
+    preco_output_por_1k_forte: float = 0.005
 
     # Idem, pro modelo barato (usado na estimativa de macro de refeição do
     # agente de Saúde — não precisa do modelo forte pra isso). CONFERIR
     # também antes de confiar.
-    preco_input_por_1k_barato: float = 0.00015
-    preco_output_por_1k_barato: float = 0.0006
+    # Conferido em 29/12/2026: gpt-6-luna $0,10/$0,50 por 1M (Standard, Short).
+    preco_input_por_1k_barato: float = 0.0001
+    preco_output_por_1k_barato: float = 0.0005
 
     # Contexto
     contexto_max_tokens: int = 2000

@@ -13,10 +13,10 @@ import json
 from typing import Literal
 
 from dotenv import load_dotenv
-from langchain.chat_models import init_chat_model
 from pydantic import BaseModel, Field
 
 from agents._shared.execucoes import cronometrar, registrar_execucao
+from agents._shared.modelo import criar_modelo
 from config import settings
 from utils import orcamento
 
@@ -124,7 +124,7 @@ _model_card = None
 def _get_model_scan():
     global _model_scan
     if _model_scan is None:
-        base = init_chat_model(f"openai:{settings.llm_model_cheap}", temperature=0.2)
+        base = criar_modelo(settings.llm_model_cheap, 0.2)
         _model_scan = base.with_structured_output(EscaneamentoProjeto, include_raw=True)
     return _model_scan
 
@@ -132,7 +132,7 @@ def _get_model_scan():
 def _get_model_card():
     global _model_card
     if _model_card is None:
-        base = init_chat_model(f"openai:{settings.llm_model_strong}", temperature=0.4)
+        base = criar_modelo(settings.llm_model_strong, 0.4)
         _model_card = base.with_structured_output(CardGerado, include_raw=True)
     return _model_card
 

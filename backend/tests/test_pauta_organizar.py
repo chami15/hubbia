@@ -294,7 +294,7 @@ class TestRegressoes:
         import agents.pauta.agente as agente
         agente._modelos.clear()
         from openai import OpenAIError  # o erro de verdade não é RuntimeError: era isso que escapava
-        with patch("agents.pauta.agente.init_chat_model", side_effect=OpenAIError("Missing credentials")):
+        with patch("agents._shared.modelo.init_chat_model", side_effect=OpenAIError("Missing credentials")):
             r = client.post("/pauta/organizar")
         agente._modelos.clear()
         assert r.status_code == 422 and "Missing credentials" in r.json()["detail"]

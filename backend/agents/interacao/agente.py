@@ -11,10 +11,10 @@ uma mensagem vai ser gerada de verdade.
 import json
 
 from dotenv import load_dotenv
-from langchain.chat_models import init_chat_model
 from pydantic import BaseModel, Field
 
 from agents._shared.execucoes import cronometrar, registrar_execucao
+from agents._shared.modelo import criar_modelo
 from config import settings
 from utils import orcamento
 
@@ -51,7 +51,7 @@ _model_social = None
 def _get_model_social():
     global _model_social
     if _model_social is None:
-        base = init_chat_model(f"openai:{settings.llm_model_cheap}", temperature=0.8)
+        base = criar_modelo(settings.llm_model_cheap, 0.8)
         _model_social = base.with_structured_output(MensagemSocialGerada, include_raw=True)
     return _model_social
 

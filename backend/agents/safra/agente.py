@@ -5,10 +5,10 @@ mudou no mês, como as decisões se saíram e o que olhar no próximo. Nunca ind
 resolver confere a saída (ticker derruba o relatório). Uma tentativa só; falhou, RuntimeError (o gasto fica registrado).
 """
 from dotenv import load_dotenv
-from langchain.chat_models import init_chat_model
 from pydantic import BaseModel, Field
 
 from agents._shared.execucoes import cronometrar, registrar_execucao
+from agents._shared.modelo import criar_modelo
 from config import settings
 from utils import orcamento
 
@@ -42,7 +42,7 @@ def _custo(tokens_in: int, tokens_out: int) -> float:
 
 
 def _criar_modelo():
-    base = init_chat_model(f"openai:{settings.llm_model_cheap}", temperature=0.3)
+    base = criar_modelo(settings.llm_model_cheap, 0.3)
     return base.with_structured_output(RelatorioDoMes, include_raw=True)
 
 

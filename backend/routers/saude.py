@@ -12,6 +12,7 @@ from fastapi import APIRouter, File, Form, HTTPException, Query, UploadFile
 from pydantic import BaseModel, Field
 
 from resolvers import saude as resolver
+from routers.upload import ler_upload_com_limite
 
 router = APIRouter(prefix="/saude", tags=["saude"])
 
@@ -121,9 +122,7 @@ async def registrar_refeicao_foto(
     if arquivo.content_type not in _TIPOS_IMAGEM_ACEITOS:
         raise HTTPException(status_code=422, detail="Formato de imagem não suportado — use JPEG, PNG ou WEBP.")
 
-    conteudo = await arquivo.read()
-    if len(conteudo) > _TAMANHO_MAX_FOTO_BYTES:
-        raise HTTPException(status_code=422, detail="Imagem grande demais (máximo 8MB).")
+    conteudo = await ler_upload_com_limite(arquivo, _TAMANHO_MAX_FOTO_BYTES, "Imagem grande demais (máximo 8MB).")
 
     try:
         return await resolver.registrar_refeicao_foto(tipo_refeicao, conteudo, arquivo.content_type, legenda)

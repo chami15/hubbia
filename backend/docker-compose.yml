@@ -10,7 +10,9 @@ services:
       # Porta externa 5000 (não 5432) para não colidir com um Postgres
       # já instalado na máquina do host. Internamente o container continua
       # ouvindo 5432 — só a porta publicada no host muda.
-      - "5000:5432"
+      # 127.0.0.1: sem IP, o Docker publica em todas as interfaces (e passa por cima do firewall do host); com as
+      # senhas de dev públicas no repositório, qualquer um no mesmo Wi-Fi entrava no banco (issue #43).
+      - "127.0.0.1:5000:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
@@ -25,7 +27,7 @@ services:
     image: adminer
     container_name: hub_adminer
     ports:
-      - "8080:8080"
+      - "127.0.0.1:8080:8080"  # só nesta máquina, pelo mesmo motivo do banco (issue #43)
     depends_on:
       db:
         condition: service_healthy

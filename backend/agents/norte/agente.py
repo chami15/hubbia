@@ -18,6 +18,7 @@ from pydantic import BaseModel, Field
 from agents._shared.execucoes import cronometrar, registrar_execucao
 from agents._shared.modelo import criar_modelo
 from config import settings
+from utils.erros import erro_de_ia, saida_fora_do_formato
 
 # Chave de junção com a linha em `agentes` — `registrar_execucao`
 # resolve o id numérico por ela.
@@ -155,7 +156,7 @@ def _extrair_resultado(resultado: dict, barato: bool, prompt: str | None = None,
             erro=f"parsing_error: {resultado['parsing_error']}",
             duracao_ms=duracao_ms,
         )
-        raise RuntimeError(f"Saída fora do formato esperado: {resultado['parsing_error']}")
+        raise saida_fora_do_formato(resultado["parsing_error"], "norte")
 
     raw = resultado["raw"]
     usage = getattr(raw, "usage_metadata", None) or {}
@@ -201,7 +202,7 @@ async def escanear_projeto(arvore_raiz: list[dict], readme: str | None, manifest
                 especialidade=_ESPECIALIDADE, modelo=settings.llm_model_cheap, contexto_prompt=prompt,
                 erro=f"falha na chamada: {exc}", duracao_ms=t.ms,
             )
-            raise RuntimeError(f"Falha ao chamar o modelo de escaneamento: {exc}") from exc
+            raise erro_de_ia("analisar o repositório", exc, "norte") from exc
 
     saida = _extrair_resultado(resultado, barato=True, prompt=prompt, duracao_ms=t.ms)
     # Trunca deterministicamente — não confia só na instrução de prompt
@@ -225,5 +226,5 @@ async def gerar_card(contexto_projeto: dict, mudancas_recentes: dict, historico_
                 especialidade=_ESPECIALIDADE, modelo=settings.llm_model_strong, contexto_prompt=prompt,
                 erro=f"falha na chamada: {exc}", duracao_ms=t.ms,
             )
-            raise RuntimeError(f"Falha ao chamar o modelo de geração de card: {exc}") from exc
+            raise erro_de_ia("gerar o card", exc, "norte") from exc
     return _extrair_resultado(resultado, barato=False, prompt=prompt, duracao_ms=t.ms)

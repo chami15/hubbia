@@ -21,6 +21,7 @@ import json
 import requests
 
 from config import settings
+from utils.erros import TENTE_DE_NOVO, ErroDeProvedor, erro_de_provedor
 
 API_BASE = "https://api.github.com"
 
@@ -70,10 +71,22 @@ def _get_sessao() -> requests.Session:
     return _sessao
 
 
+# (conexão, leitura) em segundos. Sem timeout, o `requests` espera para sempre: uma chamada pendurada segurava uma thread
+# do backend e, repetida, travava a API inteira, não só o Norte (issue #37). Sem retry automático, como o Banco Central.
+TEMPO_LIMITE_S = (5, 15)
+
+
 def _get(path: str, headers: dict | None = None) -> requests.Response:
-    resposta = _get_sessao().get(f"{API_BASE}{path}", headers=headers)
+    try:
+        resposta = _get_sessao().get(f"{API_BASE}{path}", headers=headers, timeout=TEMPO_LIMITE_S)
+    except requests.RequestException as exc:
+        raise erro_de_provedor(f"O GitHub não respondeu a tempo. {TENTE_DE_NOVO}", exc, f"github {path}") from exc
     if resposta.status_code >= 400:
-        raise RuntimeError(f"GitHub API falhou em {path}: {resposta.status_code} {resposta.text[:300]}")
+        # o corpo cru do GitHub vai só para o log; a tela recebe a frase limpa (issue #40)
+        raise erro_de_provedor(
+            f"O GitHub recusou o pedido agora (erro {resposta.status_code}). {TENTE_DE_NOVO}",
+            f"{resposta.status_code} {resposta.text[:300]}", f"github {path}", status=resposta.status_code,
+        )
     return resposta
 
 
@@ -116,8 +129,8 @@ def obter_readme(owner: str, repo: str, branch: str) -> str | None:
             f"/repos/{owner}/{repo}/readme?ref={branch}",
             headers={"Accept": "application/vnd.github.raw+json"},
         )
-    except RuntimeError as exc:
-        if "404" in str(exc):
+    except ErroDeProvedor as exc:
+        if exc.status == 404:
             return None
         raise
     return resposta.text
@@ -147,8 +160,8 @@ def obter_manifest(owner: str, repo: str, branch: str, arvore_raiz: list[dict] |
                 f"/repos/{owner}/{repo}/contents/{caminho}?ref={branch}",
                 headers={"Accept": "application/vnd.github.raw+json"},
             )
-        except RuntimeError as exc:
-            if "404" in str(exc):
+        except ErroDeProvedor as exc:
+            if exc.status == 404:
                 continue
             raise
         encontrados.append({"arquivo": caminho, "conteudo": resposta.text[:_TAMANHO_MAX_MANIFEST]})

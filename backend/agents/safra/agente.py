@@ -10,6 +10,7 @@ from pydantic import BaseModel, Field
 from agents._shared.execucoes import cronometrar, registrar_execucao
 from agents._shared.modelo import criar_modelo
 from config import settings
+from utils.erros import erro_de_ia, saida_fora_do_formato
 
 load_dotenv()
 
@@ -57,11 +58,11 @@ async def gerar_relatorio(mes: str, dados: str) -> dict:
     if erro is not None:
         registrar_execucao(especialidade=_ESPECIALIDADE, modelo=settings.llm_model_cheap, contexto_prompt=prompt,
                            erro=f"falha na chamada: {erro}", duracao_ms=t.ms)
-        raise RuntimeError(f"Falha ao chamar o modelo para o relatório do mês: {erro}") from erro
+        raise erro_de_ia("gerar o relatório do mês", erro, "safra") from erro
     if resultado.get("parsing_error"):
         registrar_execucao(especialidade=_ESPECIALIDADE, modelo=settings.llm_model_cheap, contexto_prompt=prompt,
                            erro=f"parsing_error: {resultado['parsing_error']}", duracao_ms=t.ms)
-        raise RuntimeError(f"Saída fora do formato esperado: {resultado['parsing_error']}")
+        raise saida_fora_do_formato(resultado["parsing_error"], "safra")
     usage = getattr(resultado["raw"], "usage_metadata", None) or {}
     tokens_in, tokens_out = usage.get("input_tokens", 0), usage.get("output_tokens", 0)
     custo = _custo(tokens_in, tokens_out)

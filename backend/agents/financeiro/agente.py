@@ -14,6 +14,7 @@ from pydantic import BaseModel, Field
 from agents._shared.execucoes import cronometrar, registrar_execucao
 from agents._shared.modelo import criar_modelo
 from config import settings
+from utils.erros import erro_de_ia
 
 load_dotenv()
 
@@ -91,7 +92,7 @@ async def gerar_analise(dados_calculados: dict) -> dict:
                 erro=f"falha na chamada: {exc}",
                 duracao_ms=t.ms,
             )
-            raise RuntimeError(f"Falha ao chamar o modelo: {exc}") from exc
+            raise erro_de_ia("gerar o relatório", exc, "financeiro") from exc
 
     if resultado.get("parsing_error"):
         registrar_execucao(

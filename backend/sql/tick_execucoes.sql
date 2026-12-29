@@ -165,3 +165,11 @@ JOIN agentes a ON a.id = e.agente_id
 WHERE e.criado_em >= %s
   AND e.dry_run = FALSE
 GROUP BY a.especialidade;
+
+--QUERY: expurgar_textos_antes_de
+-- Retenção (issue #34): apaga o TEXTO (prompt e saída crua) das chamadas antigas e mantém a linha, com custo, tokens,
+-- duração e erro. O orçamento e a observabilidade seguem funcionando; o dado pessoal da pessoa não fica para sempre.
+UPDATE tick_execucoes
+SET contexto_prompt = NULL, saida_bruta = NULL
+WHERE criado_em < %s
+  AND (contexto_prompt IS NOT NULL OR saida_bruta IS NOT NULL);

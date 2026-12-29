@@ -13,6 +13,7 @@ from resolvers import pauta_exemplos as exemplos
 from resolvers import pauta_organizar as organizacao
 from resolvers import pauta_revisao as revisao
 from resolvers import pauta_sugestao as sugestao
+from utils.erros import http_de_runtime
 
 router = APIRouter(prefix="/pauta", tags=["pauta"])
 
@@ -197,7 +198,7 @@ async def organizar():
     except resolver.ConflitoDeEstado as exc:
         raise HTTPException(status_code=409, detail=str(exc))
     except RuntimeError as exc:
-        raise HTTPException(status_code=422, detail=str(exc))
+        raise http_de_runtime(exc)
 
 
 @router.get("/perguntas/atual")
@@ -233,7 +234,7 @@ async def atualizar_contexto(tarefa_id: int):
     except resolver.ConflitoDeEstado as exc:
         raise HTTPException(status_code=409, detail=str(exc))
     except RuntimeError as exc:
-        raise HTTPException(status_code=422, detail=str(exc))
+        raise http_de_runtime(exc)
 
 
 # ------------------------------------------------------------------------------ P4: sugestão da Pauta
@@ -248,7 +249,7 @@ async def sugerir(tarefa_id: int):
     except resolver.ConflitoDeEstado as exc:
         raise HTTPException(status_code=409, detail=str(exc))
     except RuntimeError as exc:
-        raise HTTPException(status_code=422, detail=str(exc))
+        raise http_de_runtime(exc)
 
 
 @router.post("/sugestoes/{sugestao_id}/aceitar")
@@ -271,7 +272,7 @@ async def clarear_a_vista():
     except resolver.ConflitoDeEstado as exc:
         raise HTTPException(status_code=409, detail=str(exc))
     except RuntimeError as exc:
-        raise HTTPException(status_code=422, detail=str(exc))
+        raise http_de_runtime(exc)
 
 
 @router.get("/revisao")

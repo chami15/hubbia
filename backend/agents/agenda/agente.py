@@ -22,6 +22,7 @@ from agents._shared.guardrails import MAX_TOOL_CALLS, RECURSION_LIMIT, tratar_er
 from agents.agenda.tools import buscar_eventos, listar_eventos_periodo
 from config import settings
 from utils import orcamento
+from utils.erros import erro_de_ia
 
 load_dotenv()
 
@@ -229,7 +230,7 @@ async def decidir(mensagem_contexto: str, agora_iso: str) -> DecisaoAgenda:
             )
         except Exception as exc:
             _registrar([], mensagem_contexto, erro=f"falha na chamada: {exc}", duracao_ms=t.ms)
-            raise RuntimeError(f"Falha ao invocar o agente de agenda: {exc}") from exc
+            raise erro_de_ia("falar com a Agenda", exc, "agenda") from exc
 
     _registrar(resultado.get("messages"), mensagem_contexto, duracao_ms=t.ms)
     return resultado["structured_response"]

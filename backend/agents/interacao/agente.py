@@ -17,6 +17,7 @@ from agents._shared.execucoes import cronometrar, registrar_execucao
 from agents._shared.modelo import criar_modelo
 from config import settings
 from utils import orcamento
+from utils.erros import erro_de_ia, saida_fora_do_formato
 
 load_dotenv()
 
@@ -76,7 +77,7 @@ def _extrair_resultado(resultado: dict, especialidade: str, prompt: str | None =
             erro=f"parsing_error: {resultado['parsing_error']}",
             duracao_ms=duracao_ms,
         )
-        raise RuntimeError(f"Saída fora do formato esperado: {resultado['parsing_error']}")
+        raise saida_fora_do_formato(resultado["parsing_error"], "interacao")
 
     raw = resultado["raw"]
     usage = getattr(raw, "usage_metadata", None) or {}
@@ -174,6 +175,6 @@ async def gerar_mensagem_social(
                 erro=f"falha na chamada: {exc}",
                 duracao_ms=t.ms,
             )
-            raise RuntimeError(f"Falha ao chamar o modelo de mensagem social: {exc}") from exc
+            raise erro_de_ia("escrever a mensagem", exc, "interacao") from exc
 
     return _extrair_resultado(resultado, especialidade_remetente, prompt, duracao_ms=t.ms)

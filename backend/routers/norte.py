@@ -12,6 +12,7 @@ from fastapi import APIRouter, HTTPException, Query
 from pydantic import BaseModel, Field
 
 from resolvers import norte as resolver
+from utils.erros import http_de_runtime
 
 router = APIRouter(prefix="/norte", tags=["norte"])
 
@@ -45,7 +46,7 @@ def listar_branches_disponiveis(repositorio_url: str = Query(...)):
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc))
     except RuntimeError as exc:
-        raise HTTPException(status_code=422, detail=str(exc))
+        raise http_de_runtime(exc)
 
 
 @router.post("/projetos")
@@ -55,7 +56,7 @@ async def criar_projeto(corpo: ProjetoInput):
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc))
     except RuntimeError as exc:
-        raise HTTPException(status_code=422, detail=str(exc))
+        raise http_de_runtime(exc)
 
 
 @router.get("/projetos")
@@ -99,7 +100,7 @@ async def gerar_proximo_card(projeto_id: int):
     except ValueError as exc:
         raise HTTPException(status_code=409, detail=str(exc))
     except RuntimeError as exc:
-        raise HTTPException(status_code=422, detail=str(exc))
+        raise http_de_runtime(exc)
 
 
 @router.post("/projetos/{projeto_id}/cards/manual")

@@ -297,7 +297,8 @@ class TestRegressoes:
         with patch("agents._shared.modelo.init_chat_model", side_effect=OpenAIError("Missing credentials")):
             r = client.post("/pauta/organizar")
         agente._modelos.clear()
-        assert r.status_code == 422 and "Missing credentials" in r.json()["detail"]
+        # 502 com frase limpa desde a #40 (o texto cru da OpenAI fica no log): ver test_erros_de_provedor.py
+        assert r.status_code == 502 and "Missing credentials" not in r.json()["detail"]
         assert _status(t["id"]) == "falhou"
 
 

@@ -18,6 +18,7 @@ from agents._shared.execucoes import cronometrar, registrar_execucao
 from agents._shared.modelo import criar_modelo
 from config import settings
 from utils import orcamento
+from utils.erros import erro_de_ia, saida_fora_do_formato
 
 load_dotenv()
 
@@ -260,14 +261,14 @@ async def _chamar(criar_modelo, prompt: str, o_que: str) -> dict:
             especialidade=_ESPECIALIDADE, modelo=settings.llm_model_cheap, contexto_prompt=prompt,
             erro=f"falha na chamada: {erro}", duracao_ms=t.ms,
         )
-        raise RuntimeError(f"Falha ao chamar o modelo para {o_que}: {erro}") from erro
+        raise erro_de_ia(o_que, erro, "pauta") from erro
 
     if resultado.get("parsing_error"):
         registrar_execucao(
             especialidade=_ESPECIALIDADE, modelo=settings.llm_model_cheap, contexto_prompt=prompt,
             erro=f"parsing_error: {resultado['parsing_error']}", duracao_ms=t.ms,
         )
-        raise RuntimeError(f"Saída fora do formato esperado: {resultado['parsing_error']}")
+        raise saida_fora_do_formato(resultado["parsing_error"], "pauta")
 
     usage = getattr(resultado["raw"], "usage_metadata", None) or {}
     tokens_in, tokens_out = usage.get("input_tokens", 0), usage.get("output_tokens", 0)

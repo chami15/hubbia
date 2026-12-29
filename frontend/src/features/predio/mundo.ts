@@ -112,6 +112,9 @@ const STATUS_PADRAO: Status = 'trabalhando'
 
 export function criarMundo(hospedeiro: HTMLElement, opcoes: OpcoesMundo): Mundo {
   const canvas = document.createElement('canvas')
+  // Sem nome, o leitor de tela anunciava só "canvas" (issue #44). Os painéis de cada agente continuam sendo HTML acessível.
+  canvas.setAttribute('role', 'img')
+  canvas.setAttribute('aria-label', 'Escritório do hubbia: prédio em pixel art com os agentes trabalhando')
   canvas.style.imageRendering = 'pixelated'
   canvas.style.display = 'block'
   canvas.style.borderRadius = '6px'

@@ -221,3 +221,13 @@ class TestOutrosScripts:
             pytest.skip("shellcheck não instalado aqui")
         r = subprocess.run([sc, *map(str, DEPLOY.glob("*.sh"))], capture_output=True, text=True)
         assert r.returncode == 0, r.stdout
+
+
+def test_regressao_compose_de_dev_publicava_banco_e_adminer_na_rede():
+    # #43: "5000:5432" e "8080:8080" sem IP publicam em 0.0.0.0. Com as senhas de dev no repositório público, qualquer
+    # pessoa no mesmo Wi-Fi abria o Adminer e lia/escrevia todas as tabelas. Só a própria máquina precisa deles.
+    compose = (RAIZ / "backend" / "docker-compose.yml").read_text()
+    portas = re.findall(r'^\s*-\s*"([^"]+)"', compose.split("volumes:")[0] + compose.split("adminer:")[1], flags=re.M)
+    publicadas = [p for p in portas if p.count(":") >= 1 and p.split(":")[-1].isdigit()]
+    assert publicadas, "o teste deveria achar as portas publicadas"
+    assert all(p.startswith("127.0.0.1:") for p in publicadas), publicadas

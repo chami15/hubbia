@@ -136,11 +136,13 @@ def gerar(saida: pathlib.Path) -> list[str]:
         if faltam:
             avisos.append(f"{origem}: ainda por preencher: {', '.join(faltam)}")
         (saida / destino).write_text(pagina(para_html(texto), lang, titulo, outro, rotulo), encoding="utf-8")
-    (saida / "index.html").write_text(
-        pagina('<p>Projeto em fase de testes. / Project in testing.</p><ul><li><a href="/privacidade">Política de privacidade</a></li>'
-               '<li><a href="/privacy">Privacy policy</a></li></ul>', "pt-BR", "hubbia", "/privacy", "English"),
-        encoding="utf-8",
-    )
+    # Índice provisório só se a pasta ainda não tem a landing (site/, que o atualizar.sh compila antes de chamar isto).
+    if not (saida / "index.html").exists():
+        (saida / "index.html").write_text(
+            pagina('<p>Projeto em fase de testes. / Project in testing.</p><ul><li><a href="/privacidade">Política de privacidade</a></li>'
+                   '<li><a href="/privacy">Privacy policy</a></li></ul>', "pt-BR", "hubbia", "/privacy", "English"),
+            encoding="utf-8",
+        )
     return avisos
 
 

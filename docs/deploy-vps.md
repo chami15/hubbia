@@ -36,7 +36,7 @@ Confira que `traefik` e o container do n8n aparecem como `Up` **antes** de come�
 ```
                          ┌──────────────────────── VPS ────────────────────────────────────┐
 hubbia.ia.br        ──►  │ Traefik (já existente, :443)                                     │
-ana.hubbia.ia.br    ──►  │   hubbia.ia.br          → hubbia-site (nginx, política, sem senha)│
+ana.hubbia.ia.br    ──►  │   hubbia.ia.br          → hubbia-site (nginx, landing, sem senha) │
 bia.hubbia.ia.br    ──►  │   ana.hubbia.ia.br      → hubbia-ana-web (nginx, COM senha)       │
                          │                              ├ /      → app estático (build único)  │
                          │                              └ /api/  → hubbia-ana-api (backend)    │
@@ -53,7 +53,9 @@ bia.hubbia.ia.br    ──►  │   ana.hubbia.ia.br      → hubbia-ana-web (n
   A API fica no mesmo endereço do site (`/api`), então a senha vale para ela também.
 - **Banco por testador, com usuário próprio:** dono só do banco dele, e `CONNECT` revogado para os outros. Ninguém
   usa o superusuário `hub` fora o chefe.
-- **Política de privacidade pública** em `hubbia.ia.br/privacidade` e `/privacy`, sem senha (`deploy/site/`).
+- **Site público** em `hubbia.ia.br` (landing PT em `/`, EN em `/en/`) e a política em `/privacidade` e `/privacy`, sem
+  senha (`deploy/site/`, conteúdo em `deploy/build/site`). O `/api/` dele vai para `hubbia-publico-api`: lista de espera
+  e demo da Pauta, backend em `MODO_PUBLICO` com banco próprio `hubbia_publico` (seção 8 e `docs/landing.md`).
 - **Sem dado do chefe:** cada banco nasce do `seed --vazio` (o chefe genérico "Você", a Pauta, as três frentes e as três
   tarefas de exemplo, marcadas e apagáveis).
 
@@ -200,7 +202,9 @@ cd /opt/hubbia && git pull && deploy/atualizar.sh
 ```
 
 Monta a imagem e o build novos, roda as migrations de cada banco e recria **só** os containers `api` dos projetos
-`hubbia-*`. O nginx de cada um passa a servir o build novo sozinho (a pasta é a mesma). Confere traefik e n8n no fim.
+`hubbia-*`. O nginx de cada um passa a servir o build novo sozinho (a pasta é a mesma). Também compila o site
+(`site/` + política), recria só o `hubbia-site` e, se a API pública existir, roda as migrations dela e a recria.
+Confere traefik e n8n no fim.
 
 ## 7. Remover um testador
 
@@ -219,6 +223,19 @@ rm -rf deploy/testadores/ana
 ```
 
 O `down` usa `-p hubbia-ana`: confira o nome antes de apertar Enter, para nunca derrubar outro projeto.
+
+## 8. Site público e lista de espera (uma vez)
+
+```bash
+cd /opt/hubbia && deploy/criar-publico.sh          # banco hubbia_publico, backend.env com segredo novo, container
+deploy/atualizar.sh                                 # compila o site e recria o hubbia-site já apontando para o build
+```
+
+- O `backend.env` (chave, senha do banco, `PUBLICO_SEGREDO`) fica em `deploy/publico/`, fora do git, só o root lê.
+- O backup diário já pega o `hubbia_publico` (passa por todo banco `hubbia_*`).
+- Ver a lista: `docker exec hubbia-db psql -U hub -d hubbia_publico -c "select email, idioma, consentiu_em from lista_espera order by id"`.
+- Alguém pediu para sair: `... -c "delete from lista_espera where lower(email) = lower('x@y.com')"`.
+- A demo gasta no máximo `ORCAMENTO_PUBLICO_USD` por dia (0,30), somando todos os visitantes.
 
 ## Problemas comuns
 

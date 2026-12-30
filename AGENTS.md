@@ -81,6 +81,7 @@ Trabalhe como quem vai integrar:
 | **criar um agente** | `docs/guia-criacao-de-agentes.md` (inteiro, é denso) e a skill `/novo-agente` |
 | decidir UX de um agente / requisitos | `docs/frontend-design.md` — "Princípios transversais", a seção do agente e "Requisitos não funcionais" (RNF01–09) |
 | mexer no frontend | `frontend/AGENTS.md`; `docs/guia-tecnico-frontend.md` PARTE 0, 9–11 (3–7 são histórico do isométrico) |
+| mexer na landing / lista de espera (`site/`, hubbia.ia.br) | `docs/landing.md` |
 | propor algo "novo" | `grep -n` em `docs/backlog-futuro.md` primeiro: pode já ter sido adiado, com o porquê |
 | planejar a Sprint 2 (departamentos, esteiras) | `docs/sprint-2-roteiro.md` (proposta **não aprovada**) |
 | entender a arte pixel / habblaud | `docs/estudo-habblaud.md` |

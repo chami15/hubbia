@@ -3,3 +3,6 @@
 .env
 testadores/
 build/
+# backend.env da API pública (chave da OpenAI, senha do banco e PUBLICO_SEGREDO), escrito pelo criar-publico.sh
+publico/backend.env
+site/saida/

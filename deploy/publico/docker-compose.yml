@@ -1,0 +1,19 @@
+# API pública de hubbia.ia.br: lista de espera e demo da Pauta (backend em MODO_PUBLICO, docs/landing.md).
+# Mesma imagem dos testadores, banco PRÓPRIO (hubbia_publico, usuário só dele) e só duas rotas abertas.
+# Criado uma vez por deploy/criar-publico.sh (que escreve o backend.env, fora do git). Atualizado pelo atualizar.sh.
+# Sem porta e sem Traefik: só o nginx do site (hubbia-site) fala com ele, pela rede "hubbia", em /api/.
+name: hubbia-publico
+
+services:
+  api:
+    image: hubbia-backend
+    container_name: hubbia-publico-api
+    restart: unless-stopped
+    env_file: backend.env
+    networks: [hubbia]
+    labels:
+      - traefik.enable=false
+
+networks:
+  hubbia:
+    external: true

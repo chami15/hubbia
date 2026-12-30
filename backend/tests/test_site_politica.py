@@ -66,3 +66,17 @@ def test_doc_sem_separador_e_recusado():
     import pytest
     with pytest.raises(ValueError, match="---"):
         gerar.texto_publico("# só título\ntexto")
+
+
+def test_regressao_politica_apagava_a_landing(tmp_path):
+    # Desde a landing (site/), o atualizar.sh gera a política DENTRO do build do site. O gerar.py escrevia um
+    # index.html provisório por cima, e hubbia.ia.br voltaria a ser a página "Projeto em fase de testes".
+    (tmp_path / "index.html").write_text("<h1>landing</h1>", encoding="utf-8")
+    gerar.gerar(tmp_path)
+    assert (tmp_path / "index.html").read_text(encoding="utf-8") == "<h1>landing</h1>"
+    assert (tmp_path / "privacidade.html").exists() and (tmp_path / "privacy.html").exists()
+
+
+def test_sem_landing_ainda_escreve_o_indice_provisorio(tmp_path):
+    gerar.gerar(tmp_path)
+    assert 'href="/privacidade"' in (tmp_path / "index.html").read_text(encoding="utf-8")

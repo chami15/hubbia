@@ -6,7 +6,7 @@
 
 ---
 
-**Versão de 28 de dezembro de 2026.**
+**Versão de 30 de dezembro de 2026.**
 
 O hubbia é um projeto pessoal em fase de testes: um escritório em pixel art onde agentes de inteligência artificial ajudam
 você a se organizar. Ele é mantido por uma pessoa física, **Bernardo Cunha Tassini**, que é a responsável pelos seus dados
@@ -18,8 +18,14 @@ publicidade, e você pode pedir para ver, corrigir ou apagar tudo quando quiser.
 
 ## 1. O que eu coleto
 
-**Na lista de espera** (formulário do Google Forms): seu e-mail, o nome como prefere ser chamado (opcional) e as
-respostas do formulário.
+**Na lista de espera** (formulário do próprio site): seu e-mail, o idioma da página e quando você marcou a caixa de
+consentimento, com a versão desta política que valia naquele dia. Só isso: nem nome, nem endereço IP ligado ao e-mail.
+Quem entrou antes pelo Google Forms teve só o e-mail trazido para esta lista, e o formulário antigo foi encerrado.
+
+**No teste da Pauta, na página inicial** (sem cadastro): o texto que você cola vai para a OpenAI ser organizado e
+**não fica guardado**, nem no banco nem nos registros. Para limitar a 3 testes por dia, guardo uma marca do seu endereço
+IP embaralhada com uma chave secreta que muda todo dia. Dela não dá para voltar ao IP, e ela é apagada em 24 horas. A
+mesma marca limita as tentativas na lista de espera.
 
 **Quando você usa o hubbia:**
 - O que você escreve na Pauta: textos, tarefas, checklists e os nomes das suas frentes.
@@ -39,13 +45,15 @@ hubbia não usa ferramentas de rastreamento ou de análise de terceiros.
 | Fazer o hubbia funcionar para você (guardar e organizar o que você escreve) | Execução do serviço que você pediu |
 | Entender se o hubbia é útil (números de uso) e corrigir problemas (feedbacks) | Legítimo interesse, sempre sem ler o seu conteúdo |
 | Proteger o serviço contra abuso e invasão (registros técnicos) | Legítimo interesse |
+| Limitar o teste da Pauta e as tentativas na lista de espera (marca embaralhada do IP) | Legítimo interesse |
 
 Seus dados **não** são vendidos, alugados nem usados para publicidade.
 
 ## 3. Inteligência artificial
 
 Para organizar o que você escreve, a Pauta envia o texto para a API da **OpenAI**, que processa e devolve o resultado.
-Isso só acontece quando você pede (por exemplo, ao apertar "organizar"); nada é enviado sozinho. Os servidores da OpenAI
+Isso só acontece quando você pede (por exemplo, ao apertar "organizar", também no teste da página inicial); nada é
+enviado sozinho. Os servidores da OpenAI
 ficam fora do Brasil (Estados Unidos), o que é uma transferência internacional de dados (LGPD, art. 33). Pela política da
 OpenAI para a API, os dados enviados não são usados para treinar os modelos dela; consulte a política vigente em
 openai.com/policies.
@@ -58,7 +66,6 @@ Só os serviços necessários para o hubbia existir, cada um usando os dados ape
 |---|---|---|
 | Hostinger | Servidor onde o hubbia roda | Brasil (Campinas, SP) |
 | OpenAI | Organizar o que você escreve (seção 3) | Estados Unidos |
-| Google (Forms e Planilhas) | Lista de espera | Conforme a política do Google |
 
 Além deles, eu só entrego dados a autoridades quando a lei ou uma ordem judicial obrigar.
 
@@ -88,6 +95,7 @@ exigir, a Autoridade Nacional de Proteção de Dados (ANPD).
 | Cópias de segurança | Somem em até 7 dias depois de apagados os dados originais |
 | Números de uso | Podem ser mantidos só de forma agregada, sem ligar a você |
 | Registros técnicos | Até 30 dias |
+| Marca embaralhada do IP (teste da Pauta e lista de espera) | 24 horas |
 
 ## 7. Seus direitos
 

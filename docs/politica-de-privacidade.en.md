@@ -7,7 +7,7 @@
 
 ---
 
-**Version of December 28, 2026.**
+**Version of December 30, 2026.**
 
 hubbia is a personal project in its testing phase: a pixel art office where artificial intelligence agents help you get
 organized. It is maintained by an individual, **Bernardo Cunha Tassini**, who is responsible for your data (the "controller",
@@ -19,8 +19,14 @@ advertising, and you can ask to see, correct or delete all of it whenever you wa
 
 ## 1. What I collect
 
-**On the waiting list** (Google Forms form): your e-mail, the name you prefer to be called (optional) and your answers to
-the form.
+**On the waiting list** (the site's own form): your e-mail, the page language and when you ticked the consent box,
+with the version of this policy in force that day. Nothing else: no name, and no IP address tied to the e-mail. People
+who joined earlier through Google Forms had only their e-mail brought over to this list, and the old form was closed.
+
+**In the Pauta trial on the home page** (no sign-up): the text you paste goes to OpenAI to be organized and **is not
+stored**, neither in the database nor in the logs. To limit it to 3 tries a day, I keep a mark of your IP address
+scrambled with a secret key that changes every day. The IP cannot be recovered from it, and it is deleted within 24
+hours. The same mark limits attempts on the waiting list.
 
 **When you use hubbia:**
 - What you write in Pauta: texts, tasks, checklists and the names of your fronts.
@@ -40,13 +46,15 @@ not use third-party tracking or analytics tools.
 | Making hubbia work for you (storing and organizing what you write) | Performance of the service you requested |
 | Understanding whether hubbia is useful (usage numbers) and fixing problems (feedback) | Legitimate interest, always without reading your content |
 | Protecting the service against abuse and intrusion (technical logs) | Legitimate interest |
+| Limiting the Pauta trial and waiting list attempts (scrambled IP mark) | Legitimate interest |
 
 Your data is **not** sold, rented or used for advertising.
 
 ## 3. Artificial intelligence
 
 To organize what you write, Pauta sends the text to the **OpenAI** API, which processes it and returns the result. This
-only happens when you ask (for example, when you press "organize"); nothing is sent on its own. OpenAI's servers are
+only happens when you ask (for example, when you press "organize", also in the home page trial); nothing is sent on its
+own. OpenAI's servers are
 outside Brazil (United States), which is an international data transfer (LGPD, art. 33). Under OpenAI's API policy, the
 data sent is not used to train its models; check the current policy at openai.com/policies.
 
@@ -58,7 +66,6 @@ Only the services needed for hubbia to exist, each using the data only for that:
 |---|---|---|
 | Hostinger | Server where hubbia runs | Brazil (Campinas, SP) |
 | OpenAI | Organizing what you write (section 3) | United States |
-| Google (Forms and Sheets) | Waiting list | According to Google's policy |
 
 Besides them, I only hand data over to authorities when the law or a court order requires it.
 
@@ -88,6 +95,7 @@ requires, the National Data Protection Authority (ANPD).
 | Backups | Gone within 7 days after the original data is deleted |
 | Usage numbers | May be kept only in aggregate form, not linked to you |
 | Technical logs | Up to 30 days |
+| Scrambled IP mark (Pauta trial and waiting list) | 24 hours |
 
 ## 7. Your rights
 

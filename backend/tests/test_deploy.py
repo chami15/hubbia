@@ -201,6 +201,29 @@ class TestOutrosScripts:
         for c in cmds:
             assert not _MEXE_EM_PROJETO_ALHEIO.search(c), c
 
+    def test_atualizar_compila_o_site_com_a_politica_e_recria_so_o_hubbia_site(self, ambiente):
+        r = ambiente.rodar("atualizar.sh")
+        assert r.returncode == 0, r.stderr
+        cmds = _comandos(ambiente.log)
+        assert any("node:22-slim" in c and "/site:/app" in c for c in cmds)
+        site = ambiente.build / "site"
+        assert (site / "index.html").exists()
+        assert (site / "privacidade.html").exists() and (site / "privacy.html").exists()  # gerar.py rodou no build
+        assert any("site/docker-compose.yml up -d --force-recreate" in c for c in cmds)
+        assert not (ambiente.build / "site.novo").exists()
+
+    def test_atualizar_so_mexe_na_api_publica_se_ela_existe(self, ambiente):
+        publico = ambiente.tmp / "publico"
+        publico.mkdir()
+        ambiente.rodar("atualizar.sh", HUBBIA_PUBLICO=str(publico))
+        assert not any("hubbia-publico" in c for c in _comandos(ambiente.log))
+        (publico / "backend.env").write_text("MODO_PUBLICO=true\n")
+        r = ambiente.rodar("atualizar.sh", HUBBIA_PUBLICO=str(publico))
+        assert r.returncode == 0, r.stderr
+        cmds = _comandos(ambiente.log)
+        assert any("compose -p hubbia-publico" in c and "scripts.migrate" in c for c in cmds)
+        assert any("compose -p hubbia-publico" in c and "--force-recreate api" in c for c in cmds)
+
     def test_backup_guarda_no_maximo_7_dias(self, ambiente):
         r = ambiente.rodar("backup.sh", DESTINO=str(ambiente.tmp / "bkp"))
         assert r.returncode == 0, r.stderr
@@ -255,7 +278,7 @@ class TestOutrosScripts:
         assert not any(c.startswith("rclone copy") for c in _comandos(ambiente.log))
 
     def test_composes_fixos_sem_porta_publicada(self):
-        for arq in [DEPLOY / "docker-compose.yml", DEPLOY / "site" / "docker-compose.yml"]:
+        for arq in [DEPLOY / "docker-compose.yml", DEPLOY / "site" / "docker-compose.yml", DEPLOY / "publico" / "docker-compose.yml"]:
             texto = arq.read_text()
             assert "ports:" not in texto, arq
             assert re.search(r"^name: hubbia-", texto, re.M), arq  # nunca o nome da pasta como projeto
@@ -270,6 +293,48 @@ class TestOutrosScripts:
             pytest.skip("shellcheck não instalado aqui")
         r = subprocess.run([sc, *map(str, DEPLOY.glob("*.sh"))], capture_output=True, text=True)
         assert r.returncode == 0, r.stdout
+
+
+class TestApiPublica:
+    def _rodar(self, ambiente, **extra):
+        pasta = ambiente.tmp / "publico"
+        pasta.mkdir(exist_ok=True)
+        (pasta / "docker-compose.yml").write_text((DEPLOY / "publico" / "docker-compose.yml").read_text())
+        return ambiente.rodar("criar-publico.sh", HUBBIA_PUBLICO=str(pasta), **extra), pasta
+
+    def test_banco_proprio_env_protegido_e_modo_publico(self, ambiente):
+        r, pasta = self._rodar(ambiente)
+        assert r.returncode == 0, r.stdout + r.stderr
+        env = (pasta / "backend.env").read_text()
+        assert stat.S_IMODE((pasta / "backend.env").stat().st_mode) == 0o600
+        assert "MODO_PUBLICO=true" in env and "AGENTES_ATIVOS=pauta" in env and "ORCAMENTO_DIARIO_USD=0.30" in env
+        assert "@hubbia-db:5432/hubbia_publico" in env
+        assert re.search(r"^PUBLICO_SEGREDO=[0-9a-f]{64}$", env, re.M)  # segredo novo, nunca vazio
+        cmds = "\n".join(_comandos(ambiente.log))
+        assert 'CREATE DATABASE "hubbia_publico" OWNER "hubbia_publico"' in cmds
+        assert "seed --vazio" in cmds
+        for c in _comandos(ambiente.log):
+            assert not _MEXE_EM_PROJETO_ALHEIO.search(c), c
+
+    def test_segunda_vez_nao_muda_nada(self, ambiente):
+        self._rodar(ambiente)
+        antes = len(_comandos(ambiente.log))
+        r, _ = self._rodar(ambiente)
+        assert r.returncode != 0 and "já foi criada" in r.stderr
+        assert not any("CREATE" in c for c in _comandos(ambiente.log)[antes:])
+
+    def test_sem_traefik_para_antes_de_criar(self, ambiente):
+        r, pasta = self._rodar(ambiente, FALSO_SEM_TRAEFIK="1")
+        assert r.returncode != 0 and not (pasta / "backend.env").exists()
+        assert not any("CREATE" in c for c in _comandos(ambiente.log))
+
+    def test_nginx_do_site_repassa_o_ip_do_visitante_sem_o_do_traefik(self):
+        # $proxy_add_x_forwarded_for poria o IP do Traefik no fim; o backend lê o último valor e veria todo mundo
+        # como um visitante só (o limite de 3 testes por dia valeria para o site inteiro).
+        conf = (DEPLOY / "site" / "nginx.conf").read_text()
+        assert "proxy_set_header X-Forwarded-For $http_x_forwarded_for;" in conf
+        assert "X-Forwarded-For $proxy_add_x_forwarded_for" not in conf
+        assert "hubbia-publico-api:8000" in conf
 
 
 def test_regressao_compose_de_dev_publicava_banco_e_adminer_na_rede():

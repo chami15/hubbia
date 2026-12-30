@@ -15,6 +15,7 @@ class Inscricao(BaseModel):
     idioma: Literal["pt", "en"] = "pt"
     consentimento: bool = False
     site: str = Field("", max_length=200)  # campo-armadilha: escondido na página, só robô preenche
+    origem: str | None = None  # sem max_length de propósito: link torto não pode virar 422 (o resolver descarta)
 
 
 class PedidoDemo(BaseModel):
@@ -35,7 +36,7 @@ def ip_do_visitante(request: Request) -> str:
 @router.post("/lista-espera", status_code=201)
 def entrar_na_lista(corpo: Inscricao, request: Request):
     try:
-        publico.inscrever(corpo.email, corpo.idioma, corpo.consentimento, corpo.site, ip_do_visitante(request))
+        publico.inscrever(corpo.email, corpo.idioma, corpo.consentimento, corpo.site, ip_do_visitante(request), corpo.origem)
     except publico.ErroPublico as exc:
         raise HTTPException(exc.status, exc.codigo) from exc
     return {"ok": True}

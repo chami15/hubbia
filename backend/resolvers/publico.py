@@ -43,6 +43,7 @@ _INVISIVEIS = re.compile(r"[\x00-\x09\x0b-\x1f\x7f\u200b-\u200f\u202a-\u202e\u20
 _EMAIL_NOME = re.compile(r"[A-Za-z0-9_%+-]+(\.[A-Za-z0-9_%+-]+)*")
 _EMAIL_DOMINIO = re.compile(r"([A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?\.)+([A-Za-z]{2,63}|xn--[A-Za-z0-9-]{1,59})")
 _EMAIL_CARACTERE_RUIM = re.compile(r"[^A-Za-z0-9._%+@-]")
+_ORIGEM = re.compile(r"[a-z0-9_.-]{1,40}")
 
 # Escritório de exemplo da demo. Tudo inventado. Os títulos aparecem também no site (site/src/conteudo.ts),
 # e tests/test_publico.py confere que os dois lados batem.
@@ -127,7 +128,13 @@ def erro_do_email(email: str) -> str | None:
     return None if _EMAIL_DOMINIO.fullmatch(dominio) else "email_dominio"
 
 
-def inscrever(email: str, idioma: str, consentimento: bool, armadilha: str, ip: str) -> None:
+def limpar_origem(origem: str | None) -> str | None:
+    """Nome da origem (utm_source) ou None. Origem estranha nunca barra a inscrição: perde-se a contagem, não a pessoa."""
+    origem = (origem or "").strip().lower()
+    return origem if _ORIGEM.fullmatch(origem) else None
+
+
+def inscrever(email: str, idioma: str, consentimento: bool, armadilha: str, ip: str, origem: str | None = None) -> None:
     if armadilha:  # campo escondido que só robô preenche: finge que deu certo e não grava nada
         return
     email = email.strip()
@@ -138,7 +145,7 @@ def inscrever(email: str, idioma: str, consentimento: bool, armadilha: str, ip: 
     _reservar("lista", ip, LISTA_POR_HORA, 3600)
     if executar_query("publico:contar_lista_geral", params=(3600,))[0]["n"] > LISTA_GERAL_POR_HORA:
         raise ErroPublico("muitas_tentativas", 429)
-    executar_query("publico:inscrever", params=(email, idioma, settings.versao_politica), commit=True)
+    executar_query("publico:inscrever", params=(email, idioma, settings.versao_politica, limpar_origem(origem)), commit=True)
 
 
 def limpar(texto: str) -> str:

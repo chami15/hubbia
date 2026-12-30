@@ -26,7 +26,7 @@ class Settings(BaseSettings):
     publico_segredo: str = ""
     # Versão da política de privacidade que quem entra na lista aceita (prova de consentimento, LGPD). Mudou a
     # política? Mude aqui também.
-    versao_politica: str = "2026-12-30"
+    versao_politica: str = "2026-12-31"
 
     # LLM (OpenAI) — modelos trocáveis por .env
     openai_api_key: str = ""

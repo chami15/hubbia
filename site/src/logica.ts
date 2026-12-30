@@ -22,6 +22,15 @@ export function erroDoEmail(bruto: string): Codigo | null {
   return /^([A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?\.)+([A-Za-z]{2,63}|xn--[A-Za-z0-9-]{1,59})$/.test(dominio) ? null : 'email_dominio'
 }
 
+/** De onde a pessoa veio, lido do endereço da página: o utm_source do link ou, se faltar, a marca que o Google Ads põe
+ *  sozinho no clique (gclid e parentes). Só o nome sai daqui: o identificador do clique não é enviado nem guardado. */
+export function origemDaVisita(busca: string): string | null {
+  const p = new URLSearchParams(busca)
+  const fonte = (p.get('utm_source') ?? '').trim().toLowerCase()
+  if (/^[a-z0-9_.-]{1,40}$/.test(fonte)) return fonte
+  return ['gclid', 'gbraid', 'wbraid'].some((c) => p.has(c)) ? 'google' : null
+}
+
 export type EstadoTexto = 'vazio' | 'curto' | 'ok' | 'longo'
 export function estadoDoTexto(texto: string): EstadoTexto {
   const n = texto.trim().length

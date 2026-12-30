@@ -115,6 +115,18 @@ class TestListaDeEspera:
         assert self._entrar(publico, email="  ANA@Exemplo.com ").status_code == 201  # mesma resposta: não dá para sondar
         assert _sql("SELECT count(*) AS n FROM lista_espera")[0]["n"] == 1
 
+    @pytest.mark.parametrize(("origem", "gravada"), [
+        ("google", "google"), (" Google ", "google"), ("x.com", "x.com"), (None, None), ("", None),
+        ("<script>", None), ("g" * 500, None), ("'; DROP TABLE lista_espera; --", None),
+    ])
+    def test_grava_a_origem_e_origem_estranha_nao_barra(self, publico, origem, gravada):
+        assert self._entrar(publico, origem=origem).status_code == 201
+        assert _sql("SELECT origem FROM lista_espera") == [{"origem": gravada}]
+
+    def test_sem_origem_no_pedido_segue_inscrevendo(self, publico):
+        assert self._entrar(publico).status_code == 201  # página antiga em cache não manda o campo
+        assert _sql("SELECT origem FROM lista_espera") == [{"origem": None}]
+
     def test_robo_que_preenche_a_armadilha_nao_grava(self, publico):
         assert self._entrar(publico, site="http://spam").status_code == 201
         assert _sql("SELECT count(*) AS n FROM lista_espera")[0]["n"] == 0
@@ -327,7 +339,7 @@ class TestAtaques:
         r = publico.post("/publico/lista-espera", json={"email": email, "idioma": "pt", "consentimento": True})
         assert r.status_code == 422  # 1ª camada: a validação recusa as aspas
         # 2ª camada, a que garante: mesmo passando direto pela query, o ataque é só um valor e nada executa
-        executar_query("publico:inscrever", params=(email, "pt", settings.versao_politica), commit=True)
+        executar_query("publico:inscrever", params=(email, "pt", settings.versao_politica, None), commit=True)
         assert _sql("SELECT email FROM lista_espera")[0]["email"] == email
         with patch("agents.pauta.agente.organizar_lote", new=_llm()):
             assert self._demo(publico, "'; DELETE FROM publico_usos; DROP TABLE lista_espera; -- " * 3).status_code == 200

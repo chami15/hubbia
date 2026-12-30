@@ -3,7 +3,7 @@
 import type { Idioma } from './conteudo.ts'
 import { icone } from './icones.ts'
 import {
-  TEXTO_MAX, codigoDaResposta, deveTocarVideo, erroDoEmail, escapar, estadoDoTexto, formatarPrazo, mensagemDoErro,
+  TEXTO_MAX, codigoDaResposta, deveTocarVideo, erroDoEmail, escapar, estadoDoTexto, formatarPrazo, mensagemDoErro, origemDaVisita,
 } from './logica.ts'
 import { MENSAGENS } from './mensagens.ts'
 
@@ -104,7 +104,9 @@ function iniciarListas() {
       if (!consentimento) return mostrarErro(retorno, 'sem_consentimento', form.querySelector('input[type=checkbox]'))
       botao.disabled = true
       retorno.textContent = m.enviando
-      const r = await postar('/lista-espera', { email, idioma, consentimento, site: String(dados.get('site') ?? '') })
+      const r = await postar('/lista-espera', {
+        email, idioma, consentimento, site: String(dados.get('site') ?? ''), origem: origemDaVisita(location.search),
+      })
       botao.disabled = false
       if (!r.ok) return mostrarErro(retorno, r.codigo)
       form.classList.add('feito')

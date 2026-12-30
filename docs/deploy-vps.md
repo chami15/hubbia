@@ -234,6 +234,7 @@ deploy/atualizar.sh                                 # compila o site e recria o 
 - O `backend.env` (chave, senha do banco, `PUBLICO_SEGREDO`) fica em `deploy/publico/`, fora do git, só o root lê.
 - O backup diário já pega o `hubbia_publico` (passa por todo banco `hubbia_*`).
 - Ver a lista: `docker exec hubbia-db psql -U hub -d hubbia_publico -c "select email, idioma, consentiu_em from lista_espera order by id"`.
+- Quantos vieram de cada divulgação: `docker exec hubbia-db psql -U hub -d hubbia_publico -c "select coalesce(origem, 'sem marca') as origem, count(*) from lista_espera group by 1 order by 2 desc"`.
 - Alguém pediu para sair: `... -c "delete from lista_espera where lower(email) = lower('x@y.com')"`.
 - A demo gasta no máximo `ORCAMENTO_PUBLICO_USD` por dia (0,30), somando todos os visitantes.
 

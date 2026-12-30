@@ -7,7 +7,7 @@
 
 ---
 
-**Version of December 30, 2026.**
+**Version of December 31, 2026.**
 
 hubbia is a personal project in its testing phase: a pixel art office where artificial intelligence agents help you get
 organized. It is maintained by an individual, **Bernardo Cunha Tassini**, who is responsible for your data (the "controller",
@@ -20,7 +20,8 @@ advertising, and you can ask to see, correct or delete all of it whenever you wa
 ## 1. What I collect
 
 **On the waiting list** (the site's own form): your e-mail, the page language and when you ticked the consent box,
-with the version of this policy in force that day. Nothing else: no name, and no IP address tied to the e-mail. People
+with the version of this policy in force that day. If you came through a tagged link (an ad, for example), I also keep
+the name of where you came from, such as "google", with nothing that identifies your click. Nothing else: no name, and no IP address tied to the e-mail. People
 who joined earlier through Google Forms had only their e-mail brought over to this list, and the old form was closed.
 
 **In the Pauta trial on the home page** (no sign-up): the text you paste goes to OpenAI to be organized and **is not
@@ -45,6 +46,7 @@ not use third-party tracking or analytics tools.
 | Letting you know when your testing spot opens | Your consent, when you join the waiting list |
 | Making hubbia work for you (storing and organizing what you write) | Performance of the service you requested |
 | Understanding whether hubbia is useful (usage numbers) and fixing problems (feedback) | Legitimate interest, always without reading your content |
+| Counting how many sign-ups each channel brought (name of the origin) | Legitimate interest |
 | Protecting the service against abuse and intrusion (technical logs) | Legitimate interest |
 | Limiting the Pauta trial and waiting list attempts (scrambled IP mark) | Legitimate interest |
 

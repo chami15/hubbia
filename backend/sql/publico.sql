@@ -1,9 +1,9 @@
--- Site público: lista de espera e limite de uso (resolvers/publico.py). Migration 027.
+-- Site público: lista de espera e limite de uso (resolvers/publico.py). Migrations 027 e 029.
 
 --QUERY: inscrever
 -- Já inscrito não é erro nem é revelado: a resposta é a mesma (não dá para descobrir quem está na lista).
-INSERT INTO lista_espera (email, idioma, versao_politica)
-VALUES (%s, %s, %s)
+INSERT INTO lista_espera (email, idioma, versao_politica, origem)
+VALUES (%s, %s, %s, %s)
 ON CONFLICT ((lower(email))) DO NOTHING
 
 --QUERY: expurgar_usos

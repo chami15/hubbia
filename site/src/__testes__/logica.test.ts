@@ -1,10 +1,18 @@
 import { describe, expect, it } from 'vitest'
-import { codigoDaResposta, deveTocarVideo, erroDoEmail, escapar, estadoDoTexto, formatarPrazo, mensagemDoErro } from '../logica.ts'
+import { codigoDaResposta, deveTocarVideo, erroDoEmail, escapar, estadoDoTexto, formatarPrazo, mensagemDoErro, origemDaVisita } from '../logica.ts'
 import EMAILS from './emails.json'
 import { CODIGOS, MENSAGENS } from '../mensagens.ts'
 
 describe('erroDoEmail (emails.json é a mesma tabela do teste do backend)', () => {
   it.each(EMAILS as [string, string | null][])('%s: %s', (email, codigo) => expect(erroDoEmail(email)).toBe(codigo))
+})
+
+describe('origemDaVisita', () => {
+  it.each([
+    ['?utm_source=google', 'google'], ['?utm_source=Google&gclid=abc123', 'google'], ['?utm_source=x', 'x'],
+    ['?gclid=abc123', 'google'], ['?gbraid=abc', 'google'], ['', null], ['?utm_source=', null],
+    ['?utm_source=%3Cscript%3E', null], [`?utm_source=${'a'.repeat(41)}`, null],
+  ] as [string, string | null][])('%s: %s', (busca, origem) => expect(origemDaVisita(busca)).toBe(origem))
 })
 
 describe('estadoDoTexto (limites iguais aos do backend: 40 a 600)', () => {

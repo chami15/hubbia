@@ -8,7 +8,7 @@ O que é, onde mora e por que é assim. Deploy: `docs/deploy-vps.md` seção 8.
 |---|---|---|
 | Página | `site/` (Vite, TypeScript, sem React) | PT em `/`, EN em `/en/`. O HTML sai pronto do build (`src/pagina.ts` + `src/conteudo.ts`): bom para o Google e abre rápido |
 | API pública | `backend/` com `MODO_PUBLICO=true` | Só `POST /publico/lista-espera`, `POST /publico/demo` e `/health`. Resto do app nem é montado |
-| Banco | `hubbia_publico` (migration 027) | `lista_espera` (e-mail, idioma, versão da política, quando consentiu) e `publico_usos` (hash do IP, 24 h) |
+| Banco | `hubbia_publico` (migrations 027 e 029) | `lista_espera` (e-mail, idioma, versão da política, quando consentiu, origem) e `publico_usos` (hash do IP, 24 h) |
 | Servidor | `deploy/site/` (nginx) e `deploy/publico/` | nginx serve o build e repassa `/api/` para `hubbia-publico-api` |
 
 ## Decisões (e o que foi descartado)
@@ -25,6 +25,10 @@ O que é, onde mora e por que é assim. Deploy: `docs/deploy-vps.md` seção 8.
   a data no topo de `docs/politica-de-privacidade.md`). IP nunca ao lado do e-mail: só um HMAC com chave e data,
   apagado em 24 h. Texto da demo não é gravado (`organizar_lote(..., guardar_texto=False)`: custo vai para
   `tick_execucoes` sem o prompt). Double opt-in fica para quando houver envio de e-mail.
+- **Origem do inscrito:** todo link de divulgação leva `?utm_source=` (`google`, `x`, `linkedin`) e a lista grava só esse
+  nome. Sem cookie e sem a tag do Google Ads: a política promete não ter rastreador de terceiros e a CSP bloqueia. O
+  preço é o Google não otimizar por inscrição. Clique do Google sem `utm_source` conta como `google` pelo `gclid`, que
+  não é enviado nem guardado. Origem estranha vira vazio e nunca barra a inscrição.
 - **E-mail:** só letras, números e `. _ % + -`, um @, nome antes e domínio com final depois; cada erro tem aviso próprio,
   já ao sair do campo. A regra existe no site e no backend, e os testes dos dois leem `site/src/__testes__/emails.json`.
   Apóstrofo e acento são válidos na RFC, mas recusados de propósito (decisão do chefe). Isso é higiene da lista: contra

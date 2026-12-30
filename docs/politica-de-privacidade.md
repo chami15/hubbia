@@ -6,7 +6,7 @@
 
 ---
 
-**Versão de 30 de dezembro de 2026.**
+**Versão de 31 de dezembro de 2026.**
 
 O hubbia é um projeto pessoal em fase de testes: um escritório em pixel art onde agentes de inteligência artificial ajudam
 você a se organizar. Ele é mantido por uma pessoa física, **Bernardo Cunha Tassini**, que é a responsável pelos seus dados
@@ -19,7 +19,8 @@ publicidade, e você pode pedir para ver, corrigir ou apagar tudo quando quiser.
 ## 1. O que eu coleto
 
 **Na lista de espera** (formulário do próprio site): seu e-mail, o idioma da página e quando você marcou a caixa de
-consentimento, com a versão desta política que valia naquele dia. Só isso: nem nome, nem endereço IP ligado ao e-mail.
+consentimento, com a versão desta política que valia naquele dia. Se você chegou por um link marcado (por exemplo, um
+anúncio), guardo também o nome de onde veio, como "google", sem nada que identifique o seu clique. Só isso: nem nome, nem endereço IP ligado ao e-mail.
 Quem entrou antes pelo Google Forms teve só o e-mail trazido para esta lista, e o formulário antigo foi encerrado.
 
 **No teste da Pauta, na página inicial** (sem cadastro): o texto que você cola vai para a OpenAI ser organizado e
@@ -44,6 +45,7 @@ hubbia não usa ferramentas de rastreamento ou de análise de terceiros.
 | Avisar quando a sua vaga de teste abrir | Seu consentimento, ao entrar na lista de espera |
 | Fazer o hubbia funcionar para você (guardar e organizar o que você escreve) | Execução do serviço que você pediu |
 | Entender se o hubbia é útil (números de uso) e corrigir problemas (feedbacks) | Legítimo interesse, sempre sem ler o seu conteúdo |
+| Contar quantas inscrições cada divulgação trouxe (nome da origem) | Legítimo interesse |
 | Proteger o serviço contra abuso e invasão (registros técnicos) | Legítimo interesse |
 | Limitar o teste da Pauta e as tentativas na lista de espera (marca embaralhada do IP) | Legítimo interesse |
 

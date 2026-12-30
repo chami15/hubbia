@@ -284,8 +284,7 @@ function MinhasConversas({ mensagens, chefeId }: { mensagens: Mensagem[]; chefeI
   if (conversas.length === 0) {
     return (
       <div style={{ color: '#8d8779', fontSize: 12, lineHeight: 1.7 }}>
-        Nenhuma mensagem ainda — avance o relógio e processe uma rodada (ícones
-        do canto inferior direito) pra gerar conversa.
+        Nenhuma mensagem ainda. Quando alguém do escritório falar com você, aparece aqui.
       </div>
     )
   }
@@ -449,8 +448,7 @@ function Mural({ mensagens, chefeId }: { mensagens: Mensagem[]; chefeId: number 
   if (ordenadas.length === 0) {
     return (
       <div style={{ color: '#8d8779', fontSize: 12, lineHeight: 1.7 }}>
-        Nenhuma mensagem ainda — avance o relógio e processe uma rodada (ícones
-        do canto inferior direito) pra ver o escritório conversar.
+        Ninguém conversou ainda. Quando conversarem, aparece aqui.
       </div>
     )
   }

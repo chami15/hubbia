@@ -298,6 +298,9 @@ Tudo é sugestão: cada item tem "aceitar" ou "descartar". Juntar duas tarefas s
 
 ## P6 — Painel (e por que não dropdown nem tela nova)
 
+> **Superado em 2026-12-30:** a Pauta agora ocupa a tela toda, com lista e tarefa lado a lado. Ver "Tela cheia" abaixo.
+> O texto a seguir fica como registro da decisão anterior.
+
 **Navegação em níveis dentro do próprio painel**, com um "voltar" e o caminho no topo (`Trabalho › Avaliar a API`):
 
 ```
@@ -328,6 +331,39 @@ organiza. Segue a receita do `AGENTS.md` do prédio.
 - Achados no teste do painel no navegador, cada um com regressão: sem chave da OpenAI os textos ficavam presos em
   `lendo` e a rota dava 500 (modelo criado fora do `try`; e um tratador único de `OpenAIError` no `main.py` para
   todos os agentes); a tela não recarregava depois de uma ação que falhou (`onSettled`).
+
+## Tela cheia (2026-12-30): o que o teste de uso mudou
+
+O chefe achou a tela confusa ("com muito texto, tenho que voltar várias vezes"). Três pessoas simuladas (lojista leiga no
+notebook, analista de TI num monitor grande, estudante no celular) usaram a tela em três rodadas, do primeiro clique ao
+sétimo dia, com a IA trocada por um simulador de regras. O placar das rodadas está em `docs/teste-de-uso-pauta.md`.
+
+**Por que a tela toda vale aqui:** a Pauta é ferramenta de uso diário e tem lista + detalhe. Em meia tela isso virava três
+níveis com "voltar" e, no celular, um campo de 55 px. Não vale para agente de conversa ou de um card só: seria vazio. Por
+isso é uma largura a mais (`tela`) em `LARGURA_POR_AGENTE`, por agente, e não a regra. O receio antigo (esconder o prédio)
+se resolve com a barra do topo sempre visível e o "← escritório".
+
+**Como ficou**
+- **Esquerda:** a caixa de despejar e uma lista só, de todas as áreas, separada por data. **Direita:** a tarefa aberta, ou
+  "O que importa agora?" quando não há nada aberto. Tela estreita: uma metade por vez. Esc fecha a tarefa, depois a tela.
+- **Um botão** guarda e organiza (eram dois). O texto é gravado antes da IA: se ela falhar, nada se perde.
+- **A Pauta conta o que fez:** cada tarefa criada, com a área, e o que entrou numa que já existia, com **virar tarefa** ao lado.
+- **Toda dúvida tem saída:** as opções, "juntar em…" (qualquer tarefa aberta) e "não é tarefa" (status `descartada`).
+- **O que foi escrito fica à vista:** detalhe que o título e o resumo não dizem aparece em Notas.
+- **"clarear a vista" virou "O que importa agora?"**, um clique em vez de dois.
+- **Na tela é "área"**, no código e no banco continua `frente`. Saíram "tick", "ocioso", "endpoints" e "ocultar".
+- **Exemplos têm lugar próprio** no fim da lista, sem prazo vencendo.
+
+**No backend**
+- **Um texto, vários assuntos:** a IA devolve uma decisão por assunto com o `trecho`; cada parte vira um texto próprio e o
+  despejo inteiro fica guardado como `duplicada`. Antes só a primeira decisão valia e o resto se perdia. Teto de 12 partes.
+- **Separar** (`POST /pauta/textos/{id}/separar`, migration 028): sem LLM. Leva os passos que vieram daquele texto e o prazo,
+  e limpa o da tarefa antiga só se foi aquele texto que o preencheu.
+- **Verbo não conta como assunto em comum** ao juntar ("levar a Bia no dentista" x "levar maquininha"): na falta de outra
+  palavra, pergunta.
+- **Aceitar a ajuda põe também o "como"** nos passos; antes só o título ia.
+- **Perda de dado corrigida:** texto da pessoa que caísse numa tarefa de exemplo era apagado junto no "apagar exemplos".
+  Exemplo não vai mais para o contexto da IA, e o que a pessoa mexeu vira dela.
 
 ## Frentes editáveis (produto de teste, 2026-11-30)
 

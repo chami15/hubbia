@@ -27,6 +27,10 @@ _ESPECIALIDADE = "pauta"
 
 class DecisaoTexto(BaseModel):
     texto_id: int = Field(..., description="O id do texto, exatamente como veio na lista de TEXTOS.")
+    trecho: str | None = Field(
+        None,
+        description="Só quando o texto mistura assuntos sem relação: a parte dele, copiada, de que esta decisão trata. Um assunto só: null.",
+    )
     destino: Literal["existente", "nova"] = Field(
         ..., description="'existente' se o texto é contexto ou parte de uma tarefa da lista; 'nova' se é outra coisa a fazer."
     )
@@ -53,7 +57,9 @@ class DecisaoTexto(BaseModel):
 
 
 class OrganizacaoLote(BaseModel):
-    decisoes: list[DecisaoTexto] = Field(..., description="Uma decisão para cada texto da lista, sem pular nenhum.")
+    decisoes: list[DecisaoTexto] = Field(
+        ..., description="Uma decisão para cada texto da lista, sem pular nenhum. Texto que mistura assuntos: uma para cada assunto."
+    )
 
 
 _PROMPT = """Você é a Pauta, secretária pessoal do chefe. Ele despeja textos soltos (lembretes curtos ou
@@ -72,6 +78,11 @@ textos longos de contexto) e você organiza cada um em uma tarefa, sem inventar 
 {textos}
 
 == REGRAS ==
+- Um texto pode misturar assuntos sem relação ("ligar pro dentista, terminar o relatório e comprar ração"). Aí devolva
+  UMA decisão para CADA assunto, todas com o mesmo texto_id, e em `trecho` a parte do texto que fala dele. Passos da
+  mesma coisa são um assunto só: viram itens de uma decisão, com `trecho` null.
+- Comentário, desabafo ou motivo ("o gestor já cobrou duas vezes", "aff") não é assunto: fica no `trecho` do assunto
+  de que fala, nunca vira tarefa própria.
 - Texto que dá contexto ou detalhe de uma tarefa da lista vai para ela (destino 'existente'), mesmo se for longo.
 - 'nova' só quando é outra coisa a fazer. Título curto, objetivo, começando por verbo.
 - Use os TERMOS das tarefas para decidir. Se o texto só usa uma palavra genérica (ex.: "a API") e existe mais de

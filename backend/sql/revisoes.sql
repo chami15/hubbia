@@ -1,6 +1,7 @@
 --QUERY: tarefas_abertas_resumo
 -- O que a revisão olha de cada tarefa aberta: só o necessário (sem textos, sem contexto). O próximo item pendente
--- ajuda a dizer se ela é pequena ou grande.
+-- ajuda a dizer se ela é pequena ou grande. Exemplo só entra enquanto a pessoa não tem nada dela (dá para experimentar);
+-- depois, "o que importa agora" é sobre a vida dela.
 SELECT t.id, f.nome AS frente, t.titulo, t.prazo, t.ultimo_movimento_em,
        count(c.id) AS itens_total,
        count(c.id) FILTER (WHERE c.feito) AS itens_feitos,
@@ -9,6 +10,7 @@ FROM tarefas t
 JOIN frentes f ON f.id = t.frente_id
 LEFT JOIN checklist_itens c ON c.tarefa_id = t.id
 WHERE t.status = 'aberta'
+  AND (NOT t.exemplo OR NOT EXISTS (SELECT 1 FROM tarefas d WHERE d.status = 'aberta' AND NOT d.exemplo))
 GROUP BY t.id, f.nome;
 
 --QUERY: pronta

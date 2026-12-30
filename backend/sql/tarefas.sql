@@ -34,6 +34,26 @@ ORDER BY t.oculta,
          t.concluida_em DESC NULLS LAST,
          t.id DESC;
 
+--QUERY: listar_todas
+-- A tela cheia da Pauta: as tarefas de todas as frentes ativas de uma vez, para não ter que entrar e sair de cada uma.
+-- Mesma ordem de `listar_da_frente`.
+SELECT t.id, t.titulo, t.prazo, t.status, t.oculta, t.ultimo_movimento_em, t.concluida_em, t.exemplo,
+       t.frente_id, f.nome AS frente,
+       count(c.id) AS itens_total,
+       count(c.id) FILTER (WHERE c.feito) AS itens_feitos,
+       (t.status = 'aberta' AND count(c.id) > 0 AND bool_and(c.feito)) AS tudo_feito
+FROM tarefas t
+JOIN frentes f ON f.id = t.frente_id AND f.ativa
+LEFT JOIN checklist_itens c ON c.tarefa_id = t.id
+WHERE (%s OR NOT t.oculta)
+GROUP BY t.id, f.nome
+ORDER BY t.oculta,
+         (t.status <> 'aberta'),
+         CASE WHEN t.status = 'aberta' THEN t.prazo END ASC NULLS LAST,
+         CASE WHEN t.status = 'aberta' THEN t.ultimo_movimento_em END DESC,
+         t.concluida_em DESC NULLS LAST,
+         t.id DESC;
+
 --QUERY: atualizar_campos
 -- Campo NULL = não mexe. O prazo tem uma flag própria porque "tirar o prazo" (NULL) é uma mudança válida.
 UPDATE tarefas
@@ -68,11 +88,12 @@ RETURNING id;
 UPDATE tarefas SET ultimo_movimento_em = now() WHERE id = %s;
 
 --QUERY: listar_abertas_para_contexto
--- O que vai para o LLM organizar: só o necessário para escolher o destino (sem checklist, sem textos).
+-- O que vai para o LLM organizar: só o necessário para escolher o destino (sem checklist, sem textos). Exemplo nunca é
+-- destino: o texto da pessoa sumiria junto quando ela apagasse os exemplos.
 SELECT t.id, t.frente_id, f.nome AS frente, t.titulo, t.termos
 FROM tarefas t
 JOIN frentes f ON f.id = t.frente_id
-WHERE t.status = 'aberta'
+WHERE t.status = 'aberta' AND NOT t.exemplo
 ORDER BY t.ultimo_movimento_em DESC
 LIMIT %s;
 
@@ -82,3 +103,6 @@ UPDATE tarefas SET prazo = %s, atualizada_em = now() WHERE id = %s AND prazo IS 
 
 --QUERY: definir_termos
 UPDATE tarefas SET termos = %s, atualizada_em = now() WHERE id = %s;
+
+--QUERY: limpar_prazo
+UPDATE tarefas SET prazo = NULL WHERE id = %s;

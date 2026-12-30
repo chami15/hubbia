@@ -320,6 +320,11 @@ export function Escritorio() {
         setFeedbackAberto(false)
         return
       }
+      // no tutorial, Esc é "pular": fechar a tela no meio dele fazia recomeçar do passo 1
+      if (e.key === 'Escape' && tutorial !== null) {
+        encerrarTutorial()
+        return
+      }
       if (e.key === 'Escape' && (painel || atalho)) {
         setPainel(null)
         setAtalho(null)
@@ -327,7 +332,7 @@ export function Escritorio() {
     }
     window.addEventListener('keydown', aoTeclar)
     return () => window.removeEventListener('keydown', aoTeclar)
-  }, [painel, atalho, feedbackAberto])
+  }, [painel, atalho, feedbackAberto, tutorial, encerrarTutorial])
 
   const fecharAtalho = useCallback(() => setAtalho(null), [])
   const elevador = useElevador(mundo)
@@ -360,7 +365,8 @@ export function Escritorio() {
 
         <div title="relógio simulado do motor de tick" style={{ display: 'flex', alignItems: 'baseline', gap: 8, fontSize: 12, color: 'var(--ink-dim)' }}>
           <RelogioDoTopo relogio={relogioMundo} />
-          <span>tick {tick?.numero ?? '—'}</span>
+          {/* número do motor: só faz sentido para quem mexe no motor. No modo produto era só "tick 0", um enigma */}
+          {controlesDoTick && <span>tick {tick?.numero ?? '—'}</span>}
           {dryRunAtivo && <span style={{ color: 'var(--official)' }}>· modo simulado</span>}
         </div>
 

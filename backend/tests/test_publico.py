@@ -179,6 +179,18 @@ class TestDemo:
         assert tipos == ["existente", "nova"]
         assert r.json()["resultado"][1]["tarefa"] == "Marcar dentista"
 
+    def test_regressao_varios_assuntos_numa_linha_deslocavam_os_resultados(self, publico):
+        # a demo casava decisão e texto pela POSIÇÃO: com duas decisões para a linha 1, a linha 2 mostrava a segunda dela
+        llm = _llm(
+            _decisao(texto_id=100, destino="nova", tarefa_id=None, nova_titulo="Comprar café", trecho="comprar café"),
+            _decisao(texto_id=100, destino="nova", tarefa_id=None, nova_titulo="Pagar a luz", trecho="pagar a luz"),
+            _decisao(texto_id=101, destino="nova", tarefa_id=None, nova_titulo="Ligar para o João"),
+        )
+        with patch("agents.pauta.agente.organizar_lote", new=llm):
+            r = publico.post("/publico/demo", json={"texto": "comprar café e pagar a luz\nligar pro João"})
+        assert [(i["texto"], i["tarefa"]) for i in r.json()["resultado"]] == [
+            ("comprar café", "Comprar café"), ("pagar a luz", "Pagar a luz"), ("ligar pro João", "Ligar para o João")]
+
     def test_duvida_mostra_os_candidatos(self, publico):
         llm = _llm(_decisao(confianca="duvida", candidatos=[1, 2, 99]))
         with patch("agents.pauta.agente.organizar_lote", new=llm):

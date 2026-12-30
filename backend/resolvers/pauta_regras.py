@@ -5,6 +5,7 @@ caso a caso (tests/test_pauta_regras.py). O resolver só junta isto com o banco.
 
 - `mascarar_segredos`: chave e token colados junto com os endpoints nunca saem do banco.
 - `itens_novos`: o checklist só cresce com o que é novo (nem igual, nem "o mesmo com outras palavras").
+- `separar_assuntos`: um despejo que mistura assuntos vira uma parte para cada um.
 - `revisar_decisao`: a trava que não depende do LLM. Mesmo quando ele diz que tem certeza, vira pergunta se o
   texto cita um termo de tarefas de frentes diferentes, se o destino não tem nada a ver com o texto, ou se a
   "tarefa nova" parece uma que já existe. Na dúvida, pergunta; nunca chuta.
@@ -31,6 +32,7 @@ COMO_PASSOS = 3
 POR_QUE_MAX = 140
 ITENS_POR_TEXTO = 5
 TERMOS_POR_TAREFA = 10
+PARTES_POR_TEXTO = 12
 
 # Parecido a partir daqui = "o mesmo com outras palavras". Calibrado nos testes com pares reais
 # ("Listar os endpoints da API" x "listar endpoints da api" sim; "Listar endpoints" x "Testar endpoints" não).
@@ -61,6 +63,16 @@ _STOPWORDS = {
     "isso", "esse", "essa", "este", "esta", "aqui", "como", "mais", "muito", "tem", "ter", "fazer", "ver", "sobre",
     "depois", "antes", "ainda", "tambem", "quando", "onde", "qual", "quais", "todo", "toda", "todos", "todas",
 }
+
+
+# Verbo de lista de tarefas aparece em tudo: "levar a Bia no dentista" e "levar maquininha para trocar" não são o mesmo
+# assunto só por causa do "levar". Não conta como coisa em comum ao JUNTAR um texto numa tarefa que já existe.
+_VERBOS_DE_TAREFA = set(
+    "abrir agendar arrumar assinar atualizar avisar buscar cobrar comprar conferir consertar entregar enviar escrever "
+    "falar imprimir levar ligar limpar mandar marcar montar organizar pagar pedir pegar preciso preparar resolver "
+    "responder revisar separar tenho terminar trazer trocar hoje amanha semana dia ate segunda terca quarta quinta "
+    "sexta sabado domingo".split()
+)
 
 
 def mascarar_segredos(texto: str) -> str:
@@ -123,6 +135,27 @@ def juntar_termos(atuais: list[str], novos: list[str], maximo: int = TERMOS_POR_
     return resultado
 
 
+def separar_assuntos(texto: str, decisoes: list) -> list[tuple[str, object]] | None:
+    """Um despejo com vários assuntos volta do LLM como várias decisões para o mesmo texto. Devolve [(parte, decisão)],
+    ou None se é um assunto só (o caso comum: o texto segue inteiro).
+
+    A parte tem que ter saído do texto: trecho que o LLM reescreveu demais vira o título da decisão, e parte repetida cai
+    fora. Tudo que passa do teto também cai: o original continua guardado inteiro."""
+    partes: list[tuple[str, object]] = []
+    vistas: set[str] = set()
+    do_texto = palavras(texto)
+    for d in decisoes:
+        trecho = (d.trecho or "").strip()
+        do_trecho = palavras(trecho)
+        if not do_trecho or len(do_trecho & do_texto) / len(do_trecho) < 0.6:
+            trecho = (d.nova_titulo or "").strip()
+        if not normalizar(trecho) or normalizar(trecho) in vistas:
+            continue
+        vistas.add(normalizar(trecho))
+        partes.append((trecho, d))
+    return partes[:PARTES_POR_TEXTO] if len(partes) > 1 else None
+
+
 def _cita(texto_norm: str, termo: str) -> bool:
     termo = normalizar(termo)
     return bool(termo) and f" {termo} " in f" {texto_norm} "
@@ -157,7 +190,7 @@ def revisar_decisao(
     citados: dict[str, set[int]] = {}
     for t in tarefas:
         for termo in t["termos"] or []:
-            if _cita(texto_norm, termo):
+            if normalizar(termo) not in _VERBOS_DE_TAREFA and _cita(texto_norm, termo):
                 citados.setdefault(normalizar(termo), set()).add(t["id"])
 
     if confianca != "certa":
@@ -176,7 +209,7 @@ def revisar_decisao(
             if len(frentes) > 1:
                 return Revisao(True, "destino", "termo citado existe em frentes diferentes",
                                candidatos=tuple(dict.fromkeys([tarefa_id, *sorted(tarefas_citadas)]))[:3])
-        elif not citados and not (palavras(texto) & palavras(escolhida["titulo"])):
+        elif not citados and not ((palavras(texto) & palavras(escolhida["titulo"])) - _VERBOS_DE_TAREFA):
             return Revisao(True, "destino", "o destino não tem nada em comum com o texto", candidatos=candidatos)
         return Revisao(False)
 

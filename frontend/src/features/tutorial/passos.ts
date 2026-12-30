@@ -10,10 +10,10 @@ export type Alvo = { tipo: 'sala'; agente: AgenteId } | { tipo: 'elemento'; chav
 
 /** O que a pessoa faz e o tutorial escuta (acoes.ts). Fazer a ação do passo atual avança sozinho: o "próximo" fica como
  *  atalho para quem só quer ler (pedido do chefe, 16/12). 'abriu-pauta' chega por aoMudarPainel, não pelo canal. */
-export type AcaoTutorial = 'abriu-pauta' | 'guardou-texto' | 'organizou' | 'abriu-frente' | 'abriu-feedback'
+export type AcaoTutorial = 'abriu-pauta' | 'organizou' | 'abriu-tarefa' | 'abriu-feedback'
 
 export interface Passo {
-  id: 'sala' | 'despejo' | 'organizar' | 'frentes' | 'feedback'
+  id: 'sala' | 'despejo' | 'lista' | 'feedback'
   alvo: Alvo
   texto: string
   /** O alvo mora no painel da Pauta: painel fechado no meio do tutorial volta para o primeiro passo. */
@@ -24,13 +24,11 @@ export interface Passo {
 
 export const PASSOS: readonly Passo[] = [
   { id: 'sala', acao: 'abriu-pauta', alvo: { tipo: 'sala', agente: 'pauta' }, dentroDoPainel: false,
-    texto: 'Para abrir o painel da Pauta, clique em qualquer lugar da sala dela, ou nela mesma.' },
-  { id: 'despejo', acao: 'guardou-texto', alvo: { tipo: 'elemento', chave: 'despejo' }, dentroDoPainel: true,
-    texto: 'Despeje aqui tudo o que está na cabeça: um lembrete ou cinco parágrafos, tanto faz.' },
-  { id: 'organizar', acao: 'organizou', alvo: { tipo: 'elemento', chave: 'organizar' }, dentroDoPainel: true,
-    texto: 'Quando quiser, aperte aqui e a Pauta transforma tudo em tarefas.' },
-  { id: 'frentes', acao: 'abriu-frente', alvo: { tipo: 'elemento', chave: 'frentes' }, dentroDoPainel: true,
-    texto: 'Ela separa por área da sua vida. Dá para renomear, apagar ou criar frentes.' },
+    texto: 'Esta é a Pauta. Ela cuida das suas tarefas. Clique na sala dela para entrar.' },
+  { id: 'despejo', acao: 'organizou', alvo: { tipo: 'elemento', chave: 'despejo' }, dentroDoPainel: true,
+    texto: 'Escreva tudo o que está na cabeça, do seu jeito, e aperte organizar. Cada assunto vira uma tarefa.' },
+  { id: 'lista', acao: 'abriu-tarefa', alvo: { tipo: 'elemento', chave: 'lista' }, dentroDoPainel: true,
+    texto: 'Aqui estão as tarefas. Clique numa para abrir. Terminou uma? Marque o quadradinho dela na lista.' },
   { id: 'feedback', acao: 'abriu-feedback', alvo: { tipo: 'elemento', chave: 'feedback' }, dentroDoPainel: false,
     texto: 'Achou um bug ou teve uma ideia? Me conta por aqui.' },
 ]
@@ -41,7 +39,7 @@ export type EstadoTutorial = number | null
 export const ehUltimo = (i: number) => i === PASSOS.length - 1
 
 /** O que o botão principal faz neste passo. No primeiro, "próximo" abre o painel da Pauta por você (é o mesmo que
- *  clicar na sala); no último, vira "concluir". */
+ *  clicar na sala); no último, vira "entendi" ("concluir" se confundia com o da tarefa aberta atrás). */
 export function acaoDoProximo(i: number): 'abrir-painel' | 'avancar' | 'concluir' {
   if (i === 0) return 'abrir-painel'
   return ehUltimo(i) ? 'concluir' : 'avancar'

@@ -149,13 +149,14 @@ class TestAceitarDescartar:
         with patch(_ALVO, new=_llm(passo="Listar os endpoints do SL")):
             s = (await sug.sugerir(tarefa))["sugestao"]
         t = sug.aceitar(s["id"])
-        assert [i["texto"] for i in t["checklist"]] == ["Listar os endpoints do SL", "Mapear campos"]
+        # regressão (teste de uso, 30/12): o "como" sumia, só o título virava passo
+        assert [i["texto"] for i in t["checklist"]] == ["Listar os endpoints do SL", "Abrir a doc", "Anotar os GET", "Mapear campos"]
         assert t["sugestao"] is None
 
     async def test_aceitar_o_que_ja_e_item_sobe_ele_sem_duplicar(self, sug, pauta, tarefa):
         pauta.adicionar_item(tarefa, "Ler a doc")
         pauta.adicionar_item(tarefa, "Listar os endpoints do SL")
-        with patch(_ALVO, new=_llm(passo="listar endpoints do SL")):
+        with patch(_ALVO, new=_llm(passo="listar endpoints do SL", como=["Ler a doc"])):
             s = (await sug.sugerir(tarefa))["sugestao"]
         t = sug.aceitar(s["id"])
         assert [i["texto"] for i in t["checklist"]] == ["Listar os endpoints do SL", "Ler a doc"]

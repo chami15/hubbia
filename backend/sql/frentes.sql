@@ -1,8 +1,8 @@
 --QUERY: listar_com_contagem
--- Nível 1 do painel: as frentes com quantas tarefas abertas cada uma tem (oculta nunca é aberta, então não entra).
+-- As frentes com quantas tarefas abertas cada uma tem (oculta nunca é aberta, então não entra). Exemplo não conta.
 SELECT f.id, f.nome, f.ordem,
-       count(t.id) FILTER (WHERE t.status = 'aberta') AS abertas,
-       min(t.prazo) FILTER (WHERE t.status = 'aberta') AS prazo_mais_proximo
+       count(t.id) FILTER (WHERE t.status = 'aberta' AND NOT t.exemplo) AS abertas,
+       min(t.prazo) FILTER (WHERE t.status = 'aberta' AND NOT t.exemplo) AS prazo_mais_proximo
 FROM frentes f
 LEFT JOIN tarefas t ON t.frente_id = f.id
 WHERE f.ativa
@@ -31,7 +31,8 @@ UPDATE frentes SET nome = %s WHERE id = %s RETURNING id, nome, ordem, ativa;
 UPDATE frentes SET ordem = %s WHERE id = %s;
 
 --QUERY: contar_tarefas_abertas
-SELECT count(*) AS total FROM tarefas WHERE frente_id = %s AND status = 'aberta';
+-- Exemplo não prende a área: ele sai com "apagar exemplos", a pessoa não tem que cuidar dele.
+SELECT count(*) AS total FROM tarefas WHERE frente_id = %s AND status = 'aberta' AND NOT exemplo;
 
 --QUERY: desativar
 UPDATE frentes SET ativa = false WHERE id = %s;

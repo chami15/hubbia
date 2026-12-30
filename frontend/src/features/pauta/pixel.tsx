@@ -55,9 +55,9 @@ export function Botao({ children, onClick, cheio, cor = COR, tinta = CONTORNO, d
       className="pauta-botao"
       style={{
         fontFamily: FONTE_TITULO,
-        fontSize: pequeno ? 12 : 13,
-        lineHeight: 1,
-        padding: pequeno ? '4px 7px' : '6px 11px',
+        fontSize: pequeno ? 13 : 14,
+        lineHeight: 1.15,
+        padding: pequeno ? '6px 9px' : '8px 13px',
         border: `2px solid ${cor}`,
         borderRadius: 0,
         background: cheio ? cor : 'transparent',
@@ -68,7 +68,7 @@ export function Botao({ children, onClick, cheio, cor = COR, tinta = CONTORNO, d
         display: 'inline-flex',
         alignItems: 'center',
         gap: 6,
-        whiteSpace: 'nowrap',
+        textAlign: 'left',
       }}
     >
       {children}
@@ -85,19 +85,16 @@ export function Marcar({ feito, onChange, rotulo }: { feito: boolean; onChange: 
       aria-checked={feito}
       aria-label={rotulo}
       onClick={() => onChange(!feito)}
-      className="pauta-botao"
-      style={{
-        width: 18, height: 18, flexShrink: 0, padding: 0, borderRadius: 0, cursor: 'pointer',
-        border: `2px solid ${feito ? 'var(--good)' : 'var(--ink-dim)'}`, background: feito ? 'var(--good)' : '#0a0b0e',
-        display: 'grid', placeItems: 'center',
-      }}
+      className="pauta-marcar"
     >
-      {feito && <Icone nome="check" cor={CONTORNO} escala={1.5} />}
+      <span style={{ width: 20, height: 20, border: `2px solid ${feito ? 'var(--good)' : 'var(--ink-dim)'}`, boxSizing: 'border-box', background: feito ? 'var(--good)' : '#0a0b0e', display: 'grid', placeItems: 'center' }}>
+        {feito && <Icone nome="check" cor={CONTORNO} escala={1.5} />}
+      </span>
     </button>
   )
 }
 
-/** Barra de progresso em blocos separados (como a barra de vida de um jogo). */
+/** Barra de progresso em blocos separados (como a barra de vida de um jogo). Hoje quem usa é a Safra. */
 export function Barra({ acesos, cor = COR }: { acesos: boolean[]; cor?: string }) {
   return (
     <div aria-hidden style={{ display: 'flex', gap: 2 }}>
@@ -110,7 +107,7 @@ export function Barra({ acesos, cor = COR }: { acesos: boolean[]; cor?: string }
 
 /** Rótulo pequeno em caixa alta (cabeçalho de seção). */
 export function Rotulo({ children, cor = 'var(--ink-dim)' }: { children: ReactNode; cor?: string }) {
-  return <div style={{ fontFamily: FONTE_TITULO, fontSize: 11, letterSpacing: '0.09em', textTransform: 'uppercase', color: cor }}>{children}</div>
+  return <div style={{ fontFamily: FONTE_TITULO, fontSize: 12, letterSpacing: '0.09em', textTransform: 'uppercase', color: cor }}>{children}</div>
 }
 
 // ------------------------------------------------------------------------------------------------ ícones 8x8

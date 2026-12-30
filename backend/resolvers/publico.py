@@ -17,6 +17,7 @@ from datetime import date, datetime
 from zoneinfo import ZoneInfo
 
 from config import settings
+from resolvers import pauta_regras as regras
 from utils import orcamento
 from utils.query_executor import executar_query
 
@@ -163,15 +164,25 @@ def _hoje_legivel() -> str:
     return f"{hoje.isoformat()} ({dias[hoje.weekday()]})"
 
 
+_ID_DO_TEXTO = 100  # os textos do visitante vão numerados a partir daqui, longe dos ids das tarefas de exemplo
+
+
 def _resposta(decisoes: list, textos: list[str], idioma: str) -> list[dict]:
     """Traduz as decisões para o que o site mostra. Só confia em id que existe na lista de exemplo."""
     titulos = {t["id"]: t["titulo"] for t in TAREFAS_DEMO[idioma]["tarefas"]}
     frentes = {t["id"]: t["frente"] for t in TAREFAS_DEMO[idioma]["tarefas"]}
-    saida = []
+    ids = {_ID_DO_TEXTO + i for i in range(len(textos))}
+    pares = []
     for i, texto in enumerate(textos):
-        d = decisoes[i] if i < len(decisoes) else None
-        if d is None:
-            continue
+        # por id, não por posição: texto que mistura assuntos volta com uma decisão para cada um e deslocaria a lista.
+        # Id que não existe (a IA se confundiu): aí sim vale a posição.
+        minhas = [d for d in decisoes if d.texto_id == _ID_DO_TEXTO + i]
+        if not minhas and i < len(decisoes) and decisoes[i].texto_id not in ids:
+            minhas = [decisoes[i]]
+        if minhas:
+            pares += regras.separar_assuntos(texto, minhas) or [(texto, minhas[0])]
+    saida = []
+    for texto, d in pares:
         prazo = d.prazo if d.prazo and _DATA.match(d.prazo) else None  # só data; o resto a IA inventou
         item = {"texto": texto, "prazo": prazo, "itens": [x[:120] for x in d.itens[:5]]}
         candidatos = [titulos[c] for c in d.candidatos if c in titulos][:3]
@@ -204,7 +215,7 @@ async def demo(texto: str, idioma: str, armadilha: str, ip: str) -> list[dict]:
     exemplo = TAREFAS_DEMO[idioma]
     prompt = agente.montar_prompt(
         _hoje_legivel(), exemplo["frentes"], exemplo["tarefas"],
-        [{"id": 100 + i, "texto": t} for i, t in enumerate(textos)],
+        [{"id": _ID_DO_TEXTO + i, "texto": t} for i, t in enumerate(textos)],
     ) + _IDIOMA_DA_SAIDA + _TEXTO_NAO_CONFIAVEL
     try:
         resultado = await agente.organizar_lote(prompt, guardar_texto=False)

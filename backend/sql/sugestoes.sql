@@ -29,7 +29,7 @@ WHERE id = %s AND status = 'gerando'
 RETURNING id, tarefa_id, status, base_hash, proximo_passo, como, por_que, criada_em;
 
 --QUERY: buscar_para_resolver
-SELECT id, tarefa_id, status, proximo_passo FROM sugestoes WHERE id = %s FOR UPDATE;
+SELECT id, tarefa_id, status, proximo_passo, como FROM sugestoes WHERE id = %s FOR UPDATE;
 
 --QUERY: resolver
 UPDATE sugestoes SET status = %s, resolvida_em = now() WHERE id = %s;

@@ -59,7 +59,9 @@ class ItemInput(BaseModel):
 
 
 class RespostaInput(BaseModel):
-    opcao: int
+    """Uma das opções da pergunta, ou qualquer tarefa apontada pela pessoa (um dos dois)."""
+    opcao: int | None = None
+    tarefa_id: int | None = None
 
 
 class ItemPatch(BaseModel):
@@ -132,6 +134,11 @@ def apagar_frente(frente_id: int):
 @router.get("/frentes/{frente_id}/tarefas")
 def listar_tarefas(frente_id: int, ocultas: bool = False):
     return _executar(resolver.listar_tarefas, frente_id, ocultas)
+
+
+@router.get("/tarefas")
+def listar_todas(ocultas: bool = False):
+    return resolver.listar_todas(ocultas)
 
 
 @router.post("/tarefas")
@@ -208,7 +215,17 @@ def pergunta_atual():
 
 @router.post("/perguntas/{pergunta_id}/resposta")
 def responder(pergunta_id: int, corpo: RespostaInput):
-    return _executar(organizacao.responder, pergunta_id, corpo.opcao)
+    return _executar(organizacao.responder, pergunta_id, corpo.opcao, corpo.tarefa_id)
+
+
+@router.post("/perguntas/{pergunta_id}/dispensar")
+def dispensar_pergunta(pergunta_id: int):
+    return _executar(organizacao.dispensar_pergunta, pergunta_id)
+
+
+@router.post("/textos/{anotacao_id}/separar")
+def separar_texto(anotacao_id: int):
+    return _executar(organizacao.separar, anotacao_id)
 
 
 @router.get("/textos/falhas")

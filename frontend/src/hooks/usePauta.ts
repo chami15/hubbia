@@ -8,12 +8,7 @@ const RAIZ = ['pauta']
 
 export const useFrentes = () => useQuery({ queryKey: [...RAIZ, 'frentes'], queryFn: apiPauta.listarFrentes })
 
-export const useTarefas = (frenteId: number | null, ocultas: boolean) =>
-  useQuery({
-    queryKey: [...RAIZ, 'tarefas', frenteId, ocultas],
-    queryFn: () => apiPauta.listarTarefas(frenteId as number, ocultas),
-    enabled: frenteId !== null,
-  })
+export const useTodasAsTarefas = () => useQuery({ queryKey: [...RAIZ, 'tarefas'], queryFn: apiPauta.listarTodas })
 
 export const useTarefa = (id: number | null) =>
   useQuery({ queryKey: [...RAIZ, 'tarefa', id], queryFn: () => apiPauta.obterTarefa(id as number), enabled: id !== null })
@@ -45,14 +40,31 @@ export const useRegistrarTexto = () =>
 export const useCriarTarefa = () => useMutacaoPauta(apiPauta.criarTarefa)
 export const useMudarStatus = () =>
   useMutacaoPauta(({ id, status }: { id: number; status: 'aberta' | 'feita' | 'arquivada' }) => apiPauta.mudarStatus(id, status))
-export const useOcultar = () => useMutacaoPauta(({ id, oculta }: { id: number; oculta: boolean }) => apiPauta.ocultar(id, oculta))
 export const useAdicionarItem = () =>
   useMutacaoPauta(({ tarefaId, texto }: { tarefaId: number; texto: string }) => apiPauta.adicionarItem(tarefaId, texto))
 export const useMarcarItem = () => useMutacaoPauta(({ id, feito }: { id: number; feito: boolean }) => apiPauta.atualizarItem(id, { feito }))
 export const useRemoverItem = () => useMutacaoPauta(apiPauta.removerItem)
-export const useOrganizar = () => useMutacaoPauta(apiPauta.organizar)
-export const useResponder = () => useMutacaoPauta(({ id, opcao }: { id: number; opcao: number }) => apiPauta.responder(id, opcao))
-export const useTentarDeNovo = () => useMutacaoPauta(apiPauta.tentarDeNovo)
+/** Guarda o despejo e já organiza: um clique só. `aoGuardar` avisa assim que o texto está no banco, ANTES da IA: é a
+ *  hora de esvaziar a caixa. Se a IA falhar depois, nada se perde nem é gravado de novo. */
+export async function despejar({ texto, aoGuardar }: { texto: string; aoGuardar?: () => void }) {
+  if (texto.trim()) {
+    await apiPauta.registrarTexto(texto)
+    aoGuardar?.()
+  }
+  return apiPauta.organizar()
+}
+export const CHAVE_DESPEJAR = [...RAIZ, 'despejar']
+export const useDespejar = () => useMutation({ ...opcoesDaMutacaoPauta(useQueryClient(), despejar), mutationKey: CHAVE_DESPEJAR })
+export const useResponder = () =>
+  useMutacaoPauta(({ id, ...resposta }: { id: number } & ({ opcao: number } | { tarefa_id: number })) => apiPauta.responder(id, resposta))
+export const useDispensarPergunta = () => useMutacaoPauta(apiPauta.dispensarPergunta)
+export const useSepararTexto = () => useMutacaoPauta(apiPauta.separarTexto)
+export async function tentarEOrganizar(id: number) {
+  await apiPauta.tentarDeNovo(id)
+  return apiPauta.organizar()
+}
+/** Use no componente que fica na tela (não no cartão da falha): o react-query não chama o onSuccess de quem desmontou. */
+export const useTentarDeNovo = () => useMutacaoPauta(tentarEOrganizar)
 export const useAtualizarContexto = () => useMutacaoPauta(apiPauta.atualizarContexto)
 export const useSugerir = () => useMutacaoPauta(apiPauta.sugerir)
 export const useResolverSugestao = () =>
@@ -64,6 +76,6 @@ export const useCriarFrente = () => useMutacaoPauta(apiPauta.criarFrente)
 export const useRenomearFrente = () => useMutacaoPauta(({ id, nome }: { id: number; nome: string }) => apiPauta.renomearFrente(id, nome))
 export const useReordenarFrentes = () => useMutacaoPauta(apiPauta.reordenarFrentes)
 export const useApagarFrente = () => useMutacaoPauta(apiPauta.apagarFrente)
-export const useMoverTarefa = () =>
-  useMutacaoPauta(({ id, frenteId }: { id: number; frenteId: number }) => apiPauta.atualizarTarefa(id, { frente_id: frenteId }))
+export const useEditarTarefa = () =>
+  useMutacaoPauta(({ id, ...dados }: { id: number; titulo?: string; prazo?: string | null; frente_id?: number }) => apiPauta.atualizarTarefa(id, dados))
 export const useApagarExemplos = () => useMutacaoPauta(apiPauta.apagarExemplos)

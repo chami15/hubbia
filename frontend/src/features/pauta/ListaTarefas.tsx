@@ -1,79 +1,151 @@
-// Nível 2: as tarefas de uma frente, uma frase cada, com prazo e progresso em blocos. Feitas e deixadas de lado podem
-// ser ocultadas (pedido do chefe); "exibir ocultas" traz de volta, esmaecidas.
+// Todas as tarefas numa lista só, separadas por data, com filtro por área e busca. O quadradinho da linha conclui (e dá
+// para desfazer); clicar no resto abre. Feitas e deixadas de lado moram num grupo fechado no fim: o antigo "ocultar"
+// deixou de ser necessário, porque elas já nascem fora da vista.
 import { useState } from 'react'
 import { mensagemDeErro } from '../../api/client'
-import { useCriarTarefa, useOcultar, useTarefas } from '../../hooks/usePauta'
-import type { Frente, TarefaResumo } from '../../types/pauta'
-import type { Avisar } from './PainelPauta'
-import { blocos, nomeDaFrente, prazoEmPalavras } from './logica'
-import { Barra, Botao, Caixa, Icone, Rotulo } from './pixel'
-import { CAMPO, FONTE, iconeDaFrente } from './estilos'
+import { useApagarExemplos, useCriarTarefa } from '../../hooks/usePauta'
+import type { Frente, TarefaDaLista } from '../../types/pauta'
+import type { Avisar, MudarStatus } from './PainelPauta'
+import { agrupar, filtrar, nomeDaFrente, prazoEmPalavras } from './logica'
+import { Botao, Marcar, Rotulo } from './pixel'
+import { CAMPO, COR_PRAZO } from './estilos'
 
-const COR_PRAZO = { vencido: 'var(--danger)', perto: 'var(--pauta)', normal: 'var(--ink-dim)' } as const
+const BUSCA_A_PARTIR_DE = 6
 
-export function ListaTarefas({ frente, aoAbrir, avisar }: { frente: Frente; aoAbrir: (id: number) => void; avisar: Avisar }) {
-  const [ocultas, setOcultas] = useState(false)
-  const { data: tarefas, isLoading } = useTarefas(frente.id, ocultas)
-  const [titulo, setTitulo] = useState('')
-  const criar = useCriarTarefa()
+export function ListaTarefas({ tarefas, carregando, erro, frentes, abertaId, aoAbrir, aoVerAgora, aoEditarAreas, mudarStatus, avisar }: {
+  tarefas: TarefaDaLista[] | undefined
+  carregando: boolean
+  erro: unknown
+  frentes: Frente[]
+  abertaId: number | null
+  aoAbrir: (id: number) => void
+  aoVerAgora: () => void
+  aoEditarAreas: () => void
+  mudarStatus: MudarStatus
+  avisar: Avisar
+}) {
+  const [frenteId, setFrenteId] = useState<number | null>(null)
+  const [busca, setBusca] = useState('')
+  const apagar = useApagarExemplos() // aqui e não no cabeçalho dos exemplos: ele some junto, e o aviso com ele
+  if (carregando) return <Rotulo>carregando…</Rotulo>
+  if (erro || !tarefas) return <div style={{ color: 'var(--danger)', fontSize: 14 }}>{mensagemDeErro(erro)}</div>
 
-  function nova() {
-    if (!titulo.trim()) return
-    criar.mutate({ frente_id: frente.id, titulo }, { onSuccess: () => setTitulo(''), onError: (e) => avisar(mensagemDeErro(e), true) })
-  }
+  // área apagada com o filtro nela: volta para todas, em vez de uma lista vazia sem explicação
+  const area = frentes.some((f) => f.id === frenteId) ? frenteId : null
+  const abertas = (frente: number | null) => tarefas.filter((t) => t.status === 'aberta' && !t.exemplo && (frente === null || t.frente_id === frente)).length
+  const { grupos, exemplos, terminadas } = agrupar(filtrar(tarefas, area, busca), new Date())
+  const linha = (t: TarefaDaLista) => (
+    <Linha key={t.id} t={t} aberta={t.id === abertaId} mostrarArea={area === null} aoAbrir={() => aoAbrir(t.id)} mudarStatus={mudarStatus} />
+  )
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-        <Icone nome={iconeDaFrente(frente.nome)} escala={3} />
-        <span style={{ fontSize: 20, fontWeight: 700 }}>{nomeDaFrente(frente.nome)}</span>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+      <div className="pauta-filtros">
+        {/* sem tarefa nenhuma, uma fileira de zeros só atrapalha */}
+        {tarefas.some((t) => !t.exemplo) && <Filtro ativo={area === null} onClick={() => setFrenteId(null)}>Tudo {abertas(null)}</Filtro>}
+        {tarefas.some((t) => !t.exemplo) && frentes.map((f) => (
+          <Filtro key={f.id} ativo={area === f.id} onClick={() => setFrenteId(f.id)}>{nomeDaFrente(f.nome)} {abertas(f.id)}</Filtro>
+        ))}
+        <Filtro onClick={aoEditarAreas}>editar áreas</Filtro>
       </div>
 
-      <form onSubmit={(e) => (e.preventDefault(), nova())} style={{ display: 'flex', gap: 8 }}>
-        <input aria-label="nova tarefa" value={titulo} onChange={(e) => setTitulo(e.target.value)} maxLength={120} placeholder="Nova tarefa, em uma frase…" style={CAMPO} />
-        <Botao type="submit" desligado={!titulo.trim() || criar.isPending}>criar</Botao>
-      </form>
-
-      {isLoading && <Rotulo>carregando…</Rotulo>}
-      {tarefas?.length === 0 && <div style={{ fontSize: 14, color: 'var(--ink-dim)' }}>Nenhuma tarefa aqui. Despeje um texto ou crie uma acima.</div>}
-      {tarefas?.map((t) => <LinhaTarefa key={t.id} t={t} aoAbrir={() => aoAbrir(t.id)} avisar={avisar} />)}
-
-      <div>
-        <Botao pequeno cor="var(--ink-dim)" onClick={() => setOcultas((v) => !v)}>
-          <Icone nome="olho" cor="var(--ink-dim)" escala={1.5} /> {ocultas ? 'esconder as ocultas' : 'exibir tarefas ocultas'}
-        </Botao>
+      <div className="pauta-so-estreita">
+        <Botao onClick={aoVerAgora}>o que importa agora?</Botao>
       </div>
+
+      {tarefas.length >= BUSCA_A_PARTIR_DE && (
+        <input aria-label="buscar tarefa" type="search" value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Buscar…" style={CAMPO} />
+      )}
+
+      <div data-tutorial="lista" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+        {grupos.length === 0 && (
+          <div style={{ fontSize: 15, color: 'var(--ink-dim)', padding: '8px 0' }}>
+            {busca ? 'Nenhuma tarefa com esse nome.' : 'Nada por aqui. Escreva na caixa acima.'}
+          </div>
+        )}
+        {grupos.map((g) => (
+          <section key={g.chave}>
+            <Rotulo cor={g.chave === 'atrasadas' ? 'var(--danger)' : g.chave === 'hoje' ? 'var(--pauta)' : undefined}>{g.titulo}</Rotulo>
+            <div style={{ marginTop: 4 }}>{g.tarefas.map(linha)}</div>
+          </section>
+        ))}
+        {exemplos.length > 0 && (
+          <section>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+              <Rotulo>Exemplos</Rotulo>
+              <Botao pequeno cor="var(--ink-dim)" desligado={apagar.isPending}
+                onClick={() => apagar.mutate(undefined, { onSuccess: () => avisar('Exemplos apagados. O que é seu ficou.'), onError: (e) => avisar(mensagemDeErro(e), true) })}>
+                {apagar.isPending ? 'apagando…' : 'apagar exemplos'}
+              </Botao>
+            </div>
+            {exemplos.map(linha)}
+          </section>
+        )}
+      </div>
+
+      <NovaTarefa frentes={frentes} area={area} avisar={avisar} aoCriar={aoAbrir} />
+      {terminadas.length > 0 && (
+        <details open={Boolean(busca) || undefined}>
+          <summary className="pauta-resumo">Concluídas e deixadas de lado ({terminadas.length})</summary>
+          {terminadas.map(linha)}
+        </details>
+      )}
     </div>
   )
 }
 
-function LinhaTarefa({ t, aoAbrir, avisar }: { t: TarefaResumo; aoAbrir: () => void; avisar: Avisar }) {
-  const ocultar = useOcultar()
-  const prazo = t.status === 'aberta' ? prazoEmPalavras(t.prazo, new Date()) : null
-  const terminada = t.status !== 'aberta'
+function Filtro({ ativo, onClick, children }: { ativo?: boolean; onClick: () => void; children: React.ReactNode }) {
+  return <button type="button" className="pauta-filtro" aria-pressed={ativo} onClick={onClick}>{children}</button>
+}
+
+function Linha({ t, aberta, mostrarArea, aoAbrir, mudarStatus }: { t: TarefaDaLista; aberta: boolean; mostrarArea: boolean; aoAbrir: () => void; mudarStatus: MudarStatus }) {
+  const feita = t.status === 'feita'
+  const prazo = t.status === 'aberta' && !t.exemplo ? prazoEmPalavras(t.prazo, new Date()) : null
+  const detalhes = [
+    mostrarArea && nomeDaFrente(t.frente),
+    t.itens_total > 0 && t.status === 'aberta' && `${t.itens_feitos} de ${t.itens_total} ${t.itens_total === 1 ? 'passo' : 'passos'}`,
+    t.status === 'arquivada' && 'deixada de lado',
+  ].filter(Boolean)
   return (
-    <Caixa esmaecida={t.oculta} cor={prazo?.tom === 'vencido' ? 'var(--danger)' : undefined} onClick={aoAbrir} titulo={`abrir ${t.titulo}`}
-      style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-      <span style={{ flex: 1, minWidth: 0, fontSize: 15, textDecoration: t.status === 'feita' ? 'line-through' : undefined, color: terminada ? 'var(--ink-dim)' : 'var(--ink)' }}>
-        {t.titulo}
-      </span>
-      {t.exemplo && <span style={{ fontSize: 11, color: 'var(--ink-dim)', border: '1px dashed var(--ink-faint)', padding: '1px 6px' }}>exemplo</span>}
-      {t.tudo_feito && <span style={{ fontSize: 12, color: 'var(--good)' }}>tudo feito</span>}
-      {t.status === 'arquivada' && <span style={{ fontSize: 12, color: 'var(--ink-faint)' }}>deixada de lado</span>}
-      {prazo && <span style={{ fontSize: 12, color: COR_PRAZO[prazo.tom], whiteSpace: 'nowrap' }}>{prazo.texto}</span>}
-      {t.itens_total > 0 && <Barra acesos={blocos(t.itens_feitos, t.itens_total)} cor={terminada ? 'var(--ink-faint)' : 'var(--pauta)'} />}
-      {terminada && (
-        <span onClick={(e) => e.stopPropagation()}>
-          <Botao
-            pequeno
-            cor="var(--ink-dim)"
-            titulo={t.oculta ? 'voltar para a lista' : 'sumir da lista principal'}
-            onClick={() => ocultar.mutate({ id: t.id, oculta: !t.oculta }, { onError: (e) => avisar(mensagemDeErro(e), true) })}
-          >
-            <span style={{ fontFamily: FONTE }}>{t.oculta ? 'mostrar' : 'ocultar'}</span>
-          </Botao>
+    <div className="pauta-linha" data-aberta={aberta || undefined}>
+      <Marcar feito={feita} rotulo={feita ? `reabrir ${t.titulo}` : `concluir ${t.titulo}`} onChange={() => mudarStatus(t, t.status === 'aberta' ? 'feita' : 'aberta')} />
+      <button type="button" onClick={aoAbrir} aria-current={aberta || undefined} className="pauta-linha-abrir">
+        <span style={{ flex: 1, minWidth: 0 }}>
+          <span style={{ display: 'block', textDecoration: feita ? 'line-through' : undefined, color: t.status === 'aberta' ? undefined : 'var(--ink-dim)' }}>{t.titulo}</span>
+          {detalhes.length > 0 && <span style={{ display: 'block', fontSize: 13, color: 'var(--ink-dim)' }}>{detalhes.join(' · ')}</span>}
         </span>
-      )}
-    </Caixa>
+        {prazo && <span style={{ fontSize: 13, whiteSpace: 'nowrap', color: COR_PRAZO[prazo.tom] }}>{prazo.texto}</span>}
+      </button>
+    </div>
+  )
+}
+
+/** Criar uma tarefa à mão, sem IA. Discreto: a caixa de cima é o caminho principal. */
+function NovaTarefa({ frentes, area, avisar, aoCriar }: { frentes: Frente[]; area: number | null; avisar: Avisar; aoCriar: (id: number) => void }) {
+  const [aberto, setAberto] = useState(false)
+  const [titulo, setTitulo] = useState('')
+  const criar = useCriarTarefa()
+  const destino = area ?? frentes[0]?.id
+  if (!destino) return null
+  if (!aberto) return <button type="button" className="pauta-resumo" style={{ alignSelf: 'flex-start' }} onClick={() => setAberto(true)}>+ criar tarefa à mão</button>
+  return (
+    <form
+      onSubmit={(e) => {
+        e.preventDefault()
+        if (!titulo.trim()) return
+        criar.mutate({ frente_id: destino, titulo }, {
+          onSuccess: (t) => {
+            setTitulo('')
+            setAberto(false)
+            aoCriar(t.id)
+          },
+          onError: (err) => avisar(mensagemDeErro(err), true),
+        })
+      }}
+      style={{ display: 'flex', gap: 8 }}
+    >
+      <input autoFocus aria-label="nova tarefa" value={titulo} onChange={(e) => setTitulo(e.target.value)} maxLength={120} placeholder="O que precisa fazer?" style={CAMPO} />
+      <Botao type="submit" desligado={!titulo.trim() || criar.isPending}>criar</Botao>
+    </form>
   )
 }

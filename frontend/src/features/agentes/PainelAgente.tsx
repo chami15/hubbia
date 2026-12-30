@@ -16,12 +16,16 @@ import { RetratoAgente } from './RetratoAgente'
 //              lado, porque faz sentido acompanhar a sala enquanto usa.
 //   largo    → dashboard e formulário tabular. Escurece o escritório
 //              atrás, porque aí a atenção é toda no painel.
+//   tela     → ferramenta de uso diário (a Pauta). Ocupa a área toda do prédio, com cabeçalho baixo e "escritório" para
+//              voltar. A barra do topo continua ali. Só para quem tem lista + detalhe lado a lado: conversa ou card
+//              único numa tela inteira seria só vazio.
 
 const MONO = 'var(--fonte-display), ui-monospace, SFMono-Regular, Menlo, monospace'
 
 const LARGURAS = {
   estreito: 360,
   largo: 'min(56vw, 820px)',
+  tela: '100%',
 } as const
 
 const ROTULO_ESTADO: Record<EstadoAgente, string> = {
@@ -47,6 +51,7 @@ interface Props {
 
 export function PainelAgente({ agente, estado, largura, aoFechar, extra, children }: Props) {
   const cor = corCss(agente.cor)
+  if (largura === 'tela') return <TelaDoAgente agente={agente} estado={estado} aoFechar={aoFechar}>{children}</TelaDoAgente>
 
   return (
     <>
@@ -153,5 +158,34 @@ export function PainelAgente({ agente, estado, largura, aoFechar, extra, childre
         <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}>{children}</div>
       </div>
     </>
+  )
+}
+
+/** A moldura da tela cheia: uma linha de cabeçalho só. Traços e humor ficam para o painel lateral, aqui o espaço é do
+ *  trabalho; o estado só aparece quando há algo acontecendo ("ocioso" não ajuda ninguém). */
+function TelaDoAgente({ agente, estado, aoFechar, children }: Pick<Props, 'agente' | 'estado' | 'aoFechar' | 'children'>) {
+  return (
+    <section
+      aria-label={agente.nome}
+      style={{ position: 'absolute', inset: 0, zIndex: 60, display: 'flex', flexDirection: 'column', background: 'var(--deck)', color: 'var(--ink)', fontFamily: MONO }}
+    >
+      <header style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '6px 14px', background: 'var(--deck-2)', borderBottom: `2px solid ${corCss(agente.cor)}`, flexShrink: 0 }}>
+        <button
+          onClick={aoFechar}
+          aria-label={`fechar ${agente.nome} e voltar ao escritório`}
+          style={{ background: 'transparent', border: '1px solid var(--deck-line)', color: 'var(--ink)', font: 'inherit', fontSize: 13, padding: '8px 12px', cursor: 'pointer', whiteSpace: 'nowrap' }}
+        >
+          ← escritório
+        </button>
+        <RetratoAgente agente={agente} tamanho={34} anel={2} />
+        <div style={{ minWidth: 0 }}>
+          <div style={{ fontSize: 15, fontWeight: 700, lineHeight: 1.2 }}>{agente.nome}</div>
+          <div style={{ fontSize: 12, color: 'var(--ink-dim)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+            {estado && estado !== 'idle' ? `${ROTULO_ESTADO[estado]}…` : agente.funcao}
+          </div>
+        </div>
+      </header>
+      <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}>{children}</div>
+    </section>
   )
 }

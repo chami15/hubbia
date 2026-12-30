@@ -53,6 +53,11 @@ export function Tutorial({ passo, mundo, aoAbrirPauta, aoAvancar, aoPular }: {
     return () => cancelAnimationFrame(quadro)
   }, [p, mundo])
 
+  // alvo fora da vista (tela pequena, lista abaixo da dobra): traz para dentro antes de apontar
+  useEffect(() => {
+    if (p.alvo.tipo === 'elemento') document.querySelector(`[data-tutorial="${p.alvo.chave}"]`)?.scrollIntoView({ block: 'nearest' })
+  }, [p])
+
   const buraco = alvo ? recorte(alvo, tela) : null
   const caixa = posicaoDaCaixa(buraco, { w: LARGURA_CAIXA, h: alturaCaixa }, tela)
   const acao = acaoDoProximo(passo)
@@ -92,7 +97,7 @@ export function Tutorial({ passo, mundo, aoAbrirPauta, aoAvancar, aoPular }: {
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
             {ehUltimo(passo) ? <span /> : <Botao pequeno cor="var(--ink-dim)" onClick={aoPular}>pular</Botao>}
             <Botao cheio onClick={acao === 'abrir-painel' ? aoAbrirPauta : aoAvancar}>
-              {acao === 'concluir' ? 'concluir' : 'próximo'}
+              {acao === 'concluir' ? 'entendi' : 'próximo'}
             </Botao>
           </div>
         </Caixa>

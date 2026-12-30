@@ -69,8 +69,28 @@ UPDATE anotacoes
 SET status = 'duplicada', duplicada_de = %s, tarefa_id = %s, organizada_em = now()
 WHERE id = %s;
 
+--QUERY: inserir_parte
+-- Uma parte de um texto que misturava assuntos: herda a chegada e a leitura dele (já passou pelo LLM).
+INSERT INTO anotacoes (texto, texto_normalizado, status, recebida_em, lida_em)
+SELECT %s, %s, 'lendo', recebida_em, lida_em FROM anotacoes WHERE id = %s
+RETURNING id;
+
 --QUERY: marcar_organizada
 UPDATE anotacoes SET status = 'organizada', tarefa_id = %s, organizada_em = now(), erro = NULL WHERE id = %s;
+
+--QUERY: guardar_prazo
+-- O prazo que veio neste texto, e se foi ele que preencheu o da tarefa.
+UPDATE anotacoes SET prazo = %s, deu_prazo = %s WHERE id = %s;
+
+--QUERY: marcar_descartada
+UPDATE anotacoes SET status = 'descartada' WHERE id = %s;
+
+--QUERY: buscar_para_separar
+SELECT id, texto, tarefa_id, status, lida_em, prazo, deu_prazo FROM anotacoes WHERE id = %s FOR UPDATE;
+
+--QUERY: marcar_separada
+UPDATE anotacoes SET tarefa_id = %s, deu_prazo = (prazo IS NOT NULL), consolidada_em = NULL, consolidacao_erro = NULL
+WHERE id = %s;
 
 --QUERY: marcar_aguardando
 UPDATE anotacoes SET status = 'aguardando_voce' WHERE id = %s;

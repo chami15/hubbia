@@ -219,3 +219,16 @@ def _sql(consulta: str, params=None):
     with Database() as conn:
         conn.execute(consulta, params)
         return next(iter(conn.fetchall()[0].values()))
+
+
+class TestTodasAsTarefas:
+    def test_junta_as_frentes_com_o_nome_e_esconde_as_ocultas(self, client):
+        frentes = {f["nome"]: f["id"] for f in client.get("/pauta/frentes").json()}
+        a = client.post("/pauta/tarefas", json={"frente_id": frentes["pessoal"], "titulo": "Sem prazo"}).json()
+        client.post("/pauta/tarefas", json={"frente_id": frentes["trabalho"], "titulo": "Com prazo", "prazo": "2027-01-10"})
+        lista = client.get("/pauta/tarefas").json()
+        assert [(t["titulo"], t["frente"]) for t in lista] == [("Com prazo", "trabalho"), ("Sem prazo", "pessoal")]
+        client.post(f"/pauta/tarefas/{a['id']}/status", json={"status": "feita"})
+        client.post(f"/pauta/tarefas/{a['id']}/ocultar")
+        assert [t["titulo"] for t in client.get("/pauta/tarefas").json()] == ["Com prazo"]
+        assert len(client.get("/pauta/tarefas", params={"ocultas": True}).json()) == 2

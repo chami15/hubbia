@@ -261,23 +261,21 @@ especificamente.
 
 ### Pauta (secretário pessoal)
 
-Desenho completo: `docs/pauta-desenho.md`. Padrão: **forms + cards**, nunca chat. Painel **largo**, em pixel art de
-propósito (pedido do chefe): fonte pixel local (`--fonte-pixel`, Pixelify Sans), cantos em degraus, borda chapada de
-2 px, sombra dura sem desfoque, ícones 8x8 ampliados por inteiro. As peças ficam em `features/pauta/pixel.tsx`.
+Desenho completo: `docs/pauta-desenho.md` ("Tela cheia"). Padrão: **forms + cards**, nunca chat. Ocupa a **tela toda**
+(largura `tela`), com molduras em pixel art (`features/pauta/pixel.tsx`): cantos em degraus, borda chapada de 2 px, sombra
+dura, ícones 8x8.
 
-- **Três níveis dentro do painel**, com "voltar": frentes → tarefas da frente → a tarefa. Nem dropdown (com checklist
-  aberto vira sopa) nem tela nova (esconderia o prédio).
-- **Despejar sempre no topo** (salva na hora, sem LLM; dentro de uma tarefa, entra nela). Logo abaixo, quantos textos
-  esperam, o "organizar agora" e os que falharam com "tentar de novo".
-- **Pergunta da vez** numa linha de post-it, com as opções em um clique. Uma por vez.
-- **Lista da frente:** uma frase por tarefa, prazo em palavras ("amanhã", "venceu ontem", vermelho quando vencido),
-  progresso em blocos. Feitas e deixadas de lado têm "ocultar"; "exibir tarefas ocultas" traz de volta, esmaecidas.
-- **A tarefa:** concluir / deixar de lado / reabrir / ocultar; "tudo feito, concluir?" quando o checklist fecha;
-  sugestão da Pauta como post-it (próximo passo, como, por que; "desatualizada" quando a tarefa mudou);
-  checklist; "o que já se sabe" com "atualizar"; textos originais recolhidos.
-- **Clarear a vista:** foco, pode esperar, talvez nem valha. Abrir mostra a última; só "clarear agora" gasta.
-- RNF01/RNF07: só "organizar agora", "sugestão da Pauta", "atualizar" e "clarear agora" chamam LLM, todos com
-  "processando". Custo nunca aparece (RNF02).
+- **Duas metades:** lista à esquerda, o que está aberto à direita. Abaixo de 820 px, uma por vez (container query em
+  `pauta.css`). Nada de níveis com "voltar" dentro de "voltar".
+- **Caixa de despejar** sempre no topo, com um botão principal ("organizar", Ctrl+Enter). "deixar para depois" só guarda.
+- **Resultado do organizar** logo abaixo da caixa: o que nasceu e onde, o que foi juntado e "virar tarefa" (desfaz a junção).
+- **Pergunta da vez** em post-it: opções, "juntar em…" e "não é tarefa". Uma por vez.
+- **Lista única por data** (Atrasadas, Hoje, Próximos 7 dias, Mais para frente, Sem data), filtro por área, busca a partir
+  de 6 tarefas. O quadradinho conclui, sempre com "desfazer". Terminadas num grupo fechado no fim.
+- **A tarefa:** título, área e prazo editáveis ali mesmo; "por onde eu começo?" (post-it); passos; notas.
+- **O que importa agora?:** abrir mostra a última resposta; só o botão gasta.
+- RNF01/RNF07: só "organizar", "por onde eu começo?", "resumir notas" e "me diga/olhar de novo" chamam LLM, todos com
+  "…ando". Custo nunca aparece (RNF02).
 
 ## Módulo de interação (motor de tick — Etapas 1, 2 e 3 prontas)
 

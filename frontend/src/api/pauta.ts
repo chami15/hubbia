@@ -2,7 +2,7 @@
 // são chamadas por clique (RNF01): nenhuma leitura (GET) daqui custa nada.
 import { api } from './client'
 import type {
-  ContagemTextos, Frente, ItemChecklist, Pergunta, ResumoRodada, Revisao, Sugestao, Tarefa, TarefaResumo, TextoFalhou, Topico,
+  ContagemTextos, Frente, ItemChecklist, Pergunta, ResumoRodada, Revisao, Sugestao, Tarefa, TarefaDaLista, TextoFalhou, Topico,
 } from '../types/pauta'
 
 export const listarFrentes = async (): Promise<Frente[]> => (await api.get<Frente[]>('/pauta/frentes')).data
@@ -26,8 +26,9 @@ export const apagarFrente = async (id: number): Promise<void> => {
   await api.delete(`/pauta/frentes/${id}`)
 }
 
-export const listarTarefas = async (frenteId: number, ocultas: boolean): Promise<TarefaResumo[]> =>
-  (await api.get<TarefaResumo[]>(`/pauta/frentes/${frenteId}/tarefas`, { params: { ocultas } })).data
+/** Todas as áreas de uma vez, terminadas inclusive (a tela separa). */
+export const listarTodas = async (): Promise<TarefaDaLista[]> =>
+  (await api.get<TarefaDaLista[]>('/pauta/tarefas', { params: { ocultas: true } })).data
 
 export const obterTarefa = async (id: number): Promise<Tarefa> => (await api.get<Tarefa>(`/pauta/tarefas/${id}`)).data
 
@@ -39,9 +40,6 @@ export const atualizarTarefa = async (id: number, dados: { titulo?: string; praz
 
 export const mudarStatus = async (id: number, status: 'aberta' | 'feita' | 'arquivada'): Promise<Tarefa> =>
   (await api.post<Tarefa>(`/pauta/tarefas/${id}/status`, { status })).data
-
-export const ocultar = async (id: number, oculta: boolean): Promise<Tarefa> =>
-  (await api.post<Tarefa>(`/pauta/tarefas/${id}/${oculta ? 'ocultar' : 'desocultar'}`)).data
 
 export const registrarTexto = async (texto: string, tarefaId?: number) =>
   (await api.post('/pauta/textos', { texto, tarefa_id: tarefaId ?? null })).data
@@ -66,8 +64,15 @@ export const organizar = async (): Promise<ResumoRodada> => (await api.post<Resu
 
 export const perguntaAtual = async (): Promise<Pergunta | null> => (await api.get<Pergunta | null>('/pauta/perguntas/atual')).data
 
-export const responder = async (id: number, opcao: number) =>
-  (await api.post(`/pauta/perguntas/${id}/resposta`, { opcao })).data
+type Resposta = { opcao: number } | { tarefa_id: number }
+export const responder = async (id: number, resposta: Resposta): Promise<{ tarefa: Tarefa; proxima: Pergunta | null }> =>
+  (await api.post(`/pauta/perguntas/${id}/resposta`, resposta)).data
+
+/** "Não é tarefa": o texto sai da vista sem virar nada. */
+export const dispensarPergunta = async (id: number) => (await api.post(`/pauta/perguntas/${id}/dispensar`)).data
+
+/** A Pauta juntou errado: o texto vira tarefa própria, levando os passos e o prazo dele. */
+export const separarTexto = async (id: number): Promise<Tarefa> => (await api.post<Tarefa>(`/pauta/textos/${id}/separar`)).data
 
 export const atualizarContexto = async (tarefaId: number): Promise<Topico[]> =>
   (await api.post<Topico[]>(`/pauta/tarefas/${tarefaId}/contexto`)).data

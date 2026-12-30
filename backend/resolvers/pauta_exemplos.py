@@ -65,7 +65,9 @@ def criar(hoje: date | None = None) -> int:
 
 
 def apagar() -> int:
-    """Apaga todos os exemplos (tarefas, textos e o que pende deles). Só exemplo: nada que a pessoa escreveu."""
+    """Apaga os exemplos (tarefas, textos e o que pende deles). O que a pessoa escreveu nunca vai junto: exemplo em que
+    ela mexeu passa a ser tarefa dela e fica."""
     with em_transacao() as q:
+        q("exemplos:adotar_os_mexidos")
         q("exemplos:apagar_textos")
         return q("exemplos:apagar_tarefas")

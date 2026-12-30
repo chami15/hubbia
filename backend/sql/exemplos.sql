@@ -23,6 +23,12 @@ VALUES (%s, %s, %s, %s, CASE WHEN %s THEN now() END, 'agente');
 --QUERY: inserir_topico
 INSERT INTO contexto_topicos (tarefa_id, texto, fontes, ordem) VALUES (%s, %s, %s, %s);
 
+--QUERY: adotar_os_mexidos
+-- Exemplo em que a pessoa escreveu (texto dentro dele ou item no checklist) deixa de ser exemplo: é trabalho dela.
+UPDATE tarefas t SET exemplo = false
+WHERE t.exemplo AND (EXISTS (SELECT 1 FROM anotacoes a WHERE a.tarefa_id = t.id AND NOT a.exemplo)
+                     OR EXISTS (SELECT 1 FROM checklist_itens c WHERE c.tarefa_id = t.id AND c.origem = 'manual'));
+
 --QUERY: apagar_textos
 DELETE FROM anotacoes WHERE exemplo;
 

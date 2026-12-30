@@ -88,6 +88,9 @@ def _resolver(sugestao_id: int, status: str):
         q("sugestoes:resolver", (status, sugestao_id))
         if status == "aceita":
             itens = q("checklist:listar_da_tarefa", (s["tarefa_id"],))
+            # o "como" vai junto, logo abaixo: antes só o título virava passo e as três linhas sumiam
+            for linha in reversed(regras.itens_novos(s["como"] or [], [s["proximo_passo"], *(i["texto"] for i in itens)])):
+                q("checklist:inserir_no_topo", (s["tarefa_id"], linha, s["tarefa_id"]))
             igual = regras.item_equivalente(s["proximo_passo"], itens)
             if igual:
                 q("checklist:mover_para_o_topo", (s["tarefa_id"], igual["id"]))

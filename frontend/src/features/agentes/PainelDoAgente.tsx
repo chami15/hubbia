@@ -31,13 +31,13 @@ const PainelPauta = lazy(() => import('../pauta/PainelPauta').then((m) => ({ def
 const PainelSafra = lazy(() => import('../safra/PainelSafra').then((m) => ({ default: m.PainelSafra })))
 
 // A largura sai do TIPO de conteúdo, não do gosto: conversa/menu/card
-// cabem numa faixa estreita; dashboard e formulário tabular não.
+// cabem numa faixa estreita; dashboard e formulário tabular não; lista + detalhe de uso diário pede a tela inteira.
 const LARGURA_POR_AGENTE: Record<string, LarguraPainel> = {
   agenda: 'estreito',
   cifra: 'largo',
   vita: 'largo',
   norte: 'largo',
-  pauta: 'largo',
+  pauta: 'tela',
   safra: 'largo',
 }
 

@@ -122,6 +122,53 @@ class TestSoGastaComTextoNovo:
         assert llm.call_count == 0 and _status(t["id"]) == "nova"
 
 
+class TestVariosAssuntos:
+    """Regressão (teste de uso, 30/12): "ligar pro dentista, terminar o relatório e comprar ração" num despejo só virava
+    UMA tarefa (ou uma pergunta só), porque o código guardava uma decisão por texto e jogava as outras fora."""
+
+    async def test_regressao_despejo_com_varios_assuntos_virava_uma_tarefa_so(self, org, pauta, client):
+        texto = "ligar pro dentista, terminar o relatório do Souza e comprar ração"
+        t = pauta.registrar_texto(texto)
+        llm = _llm(
+            _decisao(t["id"], destino="nova", nova_titulo="Ligar para o dentista", nova_frente="pessoal", trecho="ligar pro dentista"),
+            _decisao(t["id"], destino="nova", nova_titulo="Terminar o relatório do Souza", nova_frente="trabalho",
+                     trecho="terminar o relatório do Souza", prazo="2027-01-08"),
+            _decisao(t["id"], destino="nova", nova_titulo="Comprar ração", nova_frente="pessoal", trecho="comprar ração"),
+        )
+        with patch("resolvers.pauta_organizar.agente_pauta.organizar_lote", new=llm):
+            resumo = await org.organizar()
+        assert llm.call_count == 1 and resumo["organizados"] == 3 and resumo["lidos"] == 1
+        assert [(d["titulo"], d["frente"], d["nova"]) for d in resumo["destinos"]][:2] == [
+            ("Ligar para o dentista", "pessoal", True), ("Terminar o relatório do Souza", "trabalho", True)]
+        todas = {x["titulo"]: x for x in client.get("/pauta/tarefas").json()}
+        assert set(todas) == {"Ligar para o dentista", "Terminar o relatório do Souza", "Comprar ração"}
+        assert todas["Terminar o relatório do Souza"]["prazo"] == "2027-01-08" and todas["Comprar ração"]["prazo"] is None
+        # o que a pessoa escreveu continua guardado inteiro, sem entrar na fila nem no "o que já se sabe"
+        original = executar_query("anotacoes:buscar_por_id", params=(t["id"],))[0]
+        assert original["texto"] == texto and original["status"] == "duplicada" and original["tarefa_id"]
+        assert executar_query("anotacoes:contar_por_status")[0] == {"novas": 0, "aguardando_voce": 0, "falhas": 0}
+
+    async def test_duvida_em_uma_parte_pergunta_so_por_ela(self, org, pauta, tarefas, client):
+        t = pauta.registrar_texto("comprar ração e ver aquilo da API")
+        with patch("resolvers.pauta_organizar.agente_pauta.organizar_lote", new=_llm(
+            _decisao(t["id"], destino="nova", nova_titulo="Comprar ração", nova_frente="pessoal", trecho="comprar ração"),
+            _decisao(t["id"], tarefa_id=tarefas["sl"], confianca="duvida", trecho="ver aquilo da API"),
+        )):
+            resumo = await org.organizar()
+        assert resumo["organizados"] == 1 and resumo["perguntas"] == 1
+        assert client.get("/pauta/perguntas/atual").json()["texto_original"] == "ver aquilo da API"
+
+    async def test_erro_ao_gravar_nao_deixa_parte_solta(self, org, pauta):
+        t = pauta.registrar_texto("comprar ração e pagar a luz")
+        ruim = _decisao(t["id"], destino="nova", nova_titulo="Pagar a luz", nova_frente="pessoal", trecho="pagar a luz")
+        boa = _decisao(t["id"], destino="nova", nova_titulo="Comprar ração", nova_frente="pessoal", trecho="comprar ração")
+        with patch("resolvers.pauta_organizar.agente_pauta.organizar_lote", new=_llm(boa, ruim)), \
+             patch("resolvers.pauta_organizar._encaixar", side_effect=RuntimeError("caiu")):
+            with pytest.raises(RuntimeError):
+                await org.organizar()
+        assert _sql("SELECT id, status FROM anotacoes") == [{"id": t["id"], "status": "falhou"}]
+
+
 class TestLote:
     async def test_teto_de_caracteres_com_o_primeiro_sempre_dentro(self, org, pauta, monkeypatch):
         monkeypatch.setattr(settings, "pauta_lote_max_caracteres", 100)
@@ -457,3 +504,58 @@ class TestRotas:
             r = client.post("/pauta/organizar")
         assert r.status_code == 422 and "timeout" in r.json()["detail"]
         assert [f["texto"] for f in client.get("/pauta/textos/falhas").json()] == ["algo"]
+
+
+class TestDesfazerOQueAPautaEntendeu:
+    """Regressão (teste de uso, 30/12): a Pauta pôs "levar a Bia no dentista" dentro de "Levar maquininha" e o prazo do
+    TCC no HD externo, sem dizer o que juntou e sem saída. E toda dúvida obrigava a criar uma tarefa (nasceu a "Aff")."""
+
+    async def _organizar(self, org, *decisoes):
+        with patch("resolvers.pauta_organizar.agente_pauta.organizar_lote", new=_llm(*decisoes)):
+            return await org.organizar()
+
+    async def test_regressao_separar_leva_os_passos_e_o_prazo_que_vieram_no_texto(self, org, pauta, tarefas, client):
+        pauta.adicionar_item(tarefas["sl"], "Escrito por mim")
+        t = pauta.registrar_texto("avaliar o capítulo do TCC dia 8")
+        resumo = await self._organizar(org, _decisao(t["id"], tarefa_id=tarefas["sl"], prazo="2027-01-08",
+                                                     itens=["Escrever o capítulo", "Mandar ao orientador"]))
+        destino = resumo["destinos"][0]
+        assert (destino["nova"], destino["texto"], destino["texto_id"]) == (False, "avaliar o capítulo do TCC dia 8", t["id"])
+        assert str(client.get(f"/pauta/tarefas/{tarefas['sl']}").json()["prazo"]) == "2027-01-08"
+
+        nova = client.post(f"/pauta/textos/{t['id']}/separar").json()
+        assert nova["titulo"] == "Avaliar o capítulo do TCC dia 8" and nova["prazo"] == "2027-01-08"
+        assert [i["texto"] for i in nova["checklist"]] == ["Escrever o capítulo", "Mandar ao orientador"]
+        assert [x["id"] for x in nova["textos"]] == [t["id"]]
+        antiga = client.get(f"/pauta/tarefas/{tarefas['sl']}").json()
+        assert [i["texto"] for i in antiga["checklist"]] == ["Escrito por mim"] and antiga["prazo"] is None
+
+    async def test_separar_nao_tira_o_prazo_que_a_tarefa_ja_tinha(self, org, pauta, tarefas, client):
+        client.patch(f"/pauta/tarefas/{tarefas['sl']}", json={"prazo": "2027-01-08"})
+        t = pauta.registrar_texto("avaliar outra coisa para o dia 8")
+        await self._organizar(org, _decisao(t["id"], tarefa_id=tarefas["sl"], prazo="2027-01-08"))
+        assert client.post(f"/pauta/textos/{t['id']}/separar").json()["prazo"] == "2027-01-08"
+        assert client.get(f"/pauta/tarefas/{tarefas['sl']}").json()["prazo"] == "2027-01-08"
+
+    async def test_separar_erros(self, org, pauta, client):
+        t = pauta.registrar_texto("ainda na fila")
+        assert client.post(f"/pauta/textos/{t['id']}/separar").status_code == 409
+        assert client.post("/pauta/textos/999/separar").status_code == 404
+
+    async def test_regressao_duvida_que_nao_e_tarefa_sai_sem_criar_nada(self, org, pauta, client):
+        a, b = pauta.registrar_texto("aff"), pauta.registrar_texto("aquele negócio")
+        await self._organizar(org, _decisao(a["id"], confianca="duvida"), _decisao(b["id"], confianca="duvida"))
+        p = client.get("/pauta/perguntas/atual").json()
+        assert p["texto"] == "“aff” vai para qual área?" and p["opcoes"][0]["rotulo"] == "Trabalho"
+        r = client.post(f"/pauta/perguntas/{p['id']}/dispensar")
+        assert r.json()["proxima"]["texto_original"] == "aquele negócio"
+        assert _status(a["id"]) == "descartada" and client.get("/pauta/tarefas").json() == []
+        assert client.post(f"/pauta/perguntas/{p['id']}/dispensar").status_code == 409
+
+    async def test_responder_apontando_uma_tarefa_fora_das_opcoes(self, org, pauta, tarefas, client):
+        t = pauta.registrar_texto("ligar pra confirmar")
+        await self._organizar(org, _decisao(t["id"], confianca="duvida"))
+        url = f"/pauta/perguntas/{client.get('/pauta/perguntas/atual').json()['id']}/resposta"
+        assert client.post(url, json={"tarefa_id": 999}).status_code == 404
+        assert client.post(url, json={}).status_code == 422
+        assert client.post(url, json={"tarefa_id": tarefas["hubbia"]}).json()["tarefa"]["id"] == tarefas["hubbia"]

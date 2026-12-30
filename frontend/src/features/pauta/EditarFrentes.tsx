@@ -23,8 +23,8 @@ export function EditarFrentes({ frentes, avisar, aoFechar }: { frentes: Frente[]
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-        <Rotulo>Editar frentes</Rotulo>
-        <Botao pequeno onClick={aoFechar} titulo="voltar para as frentes">pronto</Botao>
+        <Rotulo>Suas áreas</Rotulo>
+        <Botao pequeno onClick={aoFechar} titulo="fechar">pronto</Botao>
       </div>
       {frentes.map((f, i) => (
         <LinhaFrente
@@ -68,7 +68,7 @@ function LinhaFrente({ frente, frentes, primeira, ultima, movendo, aoMover, avis
     renomear.mutate(
       { id: frente.id, nome: nome.trim() },
       {
-        onSuccess: () => avisar(`Frente renomeada para “${nome.trim()}”.`),
+        onSuccess: () => avisar(`Área renomeada para “${nome.trim()}”.`),
         onError: (e) => {
           avisar(mensagemDeErro(e), true)
           setNome(frente.nome)
@@ -86,7 +86,7 @@ function LinhaFrente({ frente, frentes, primeira, ultima, movendo, aoMover, avis
 
   function confirmarApagar() {
     apagar.mutate(frente.id, {
-      onSuccess: () => avisar(`Frente “${nomeDaFrente(frente.nome)}” apagada.`),
+      onSuccess: () => avisar(`Área “${nomeDaFrente(frente.nome)}” apagada.`),
       onError: (e) => avisar(mensagemDeErro(e), true),
       onSettled: () => setConfirmando(false),
     })
@@ -96,7 +96,7 @@ function LinhaFrente({ frente, frentes, primeira, ultima, movendo, aoMover, avis
     <Caixa cor="var(--deck-line)" style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
       <Icone nome={iconeDaFrente(frente.nome)} escala={2} />
       <input
-        aria-label={`nome da frente ${frente.nome}`}
+        aria-label={`nome da área ${frente.nome}`}
         value={nome}
         maxLength={FRENTE_NOME_MAX}
         onChange={(e) => setNome(e.target.value)}
@@ -136,7 +136,7 @@ function NovaFrente({ frentes, avisar }: { frentes: Frente[]; avisar: Avisar }) 
     if (problema) return avisar(problema, true)
     criar.mutate(nome.trim(), {
       onSuccess: () => {
-        avisar(`Frente “${nome.trim()}” criada.`)
+        avisar(`Área “${nome.trim()}” criada.`)
         setNome('')
       },
       onError: (e) => avisar(mensagemDeErro(e), true),
@@ -151,15 +151,15 @@ function NovaFrente({ frentes, avisar }: { frentes: Frente[]; avisar: Avisar }) 
       style={{ display: 'flex', gap: 8 }}
     >
       <input
-        aria-label="nome da frente nova"
-        placeholder="Nova frente (ex.: casa, saúde, igreja)"
+        aria-label="nome da área nova"
+        placeholder="Nova área (ex.: casa, saúde, igreja)"
         value={nome}
         maxLength={FRENTE_NOME_MAX}
         onChange={(e) => setNome(e.target.value)}
         style={{ ...CAMPO, flex: 1 }}
       />
       <Botao type="submit" cheio desligado={!nome.trim() || criar.isPending}>
-        {criar.isPending ? 'criando…' : 'criar frente'}
+        {criar.isPending ? 'criando…' : 'criar área'}
       </Botao>
     </form>
   )

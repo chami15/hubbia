@@ -1,19 +1,257 @@
-/* Efeitos do painel da Pauta que estilo inline não alcança (hover/active). Só transform e filtro: nada de layout. */
+/* A tela da Pauta: o que estilo inline não alcança (layout por largura, hover, foco). Animação só com transform/filtro. */
+.pauta-tela {
+  container: pauta / inline-size;
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  --ink-dim: #b3ad9f; /* o cinza padrão some em texto pequeno sobre o painel (queixa do teste de uso) */
+}
+.pauta-colunas {
+  height: 100%;
+  display: grid;
+  grid-template-columns: minmax(380px, 6fr) minmax(360px, 5fr);
+  max-width: 1320px;
+  margin: 0 auto;
+}
+.pauta-esquerda,
+.pauta-direita {
+  overflow-y: auto;
+  min-width: 0;
+  padding: 18px 20px 72px;
+  box-sizing: border-box;
+}
+.pauta-esquerda {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+/* sem isto a coluna espreme a caixa de despejar quando a lista cresce */
+.pauta-esquerda > * {
+  flex-shrink: 0;
+}
+.pauta-direita {
+  border-left: 1px solid var(--deck-line);
+}
+.pauta-so-estreita {
+  display: none;
+}
+
+/* Tela estreita (celular, janela pequena): uma metade por vez; o que se abre cobre a lista. */
+@container pauta (max-width: 820px) {
+  .pauta-colunas {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .pauta-esquerda,
+  .pauta-direita {
+    padding: 14px 14px 72px;
+  }
+  .pauta-direita {
+    border-left: 0;
+  }
+  .pauta-tela[data-aberto='nao'] .pauta-direita,
+  .pauta-tela[data-aberto='sim'] .pauta-esquerda {
+    display: none;
+  }
+  .pauta-so-estreita {
+    display: block;
+  }
+  .pauta-so-larga {
+    display: none;
+  }
+  .pauta-linha-abrir,
+  .pauta-passo {
+    min-height: 44px;
+  }
+}
+
+.pauta-filtros {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.pauta-filtro {
+  font: inherit;
+  font-size: 14px;
+  padding: 7px 11px;
+  color: var(--ink-dim);
+  background: transparent;
+  border: 1px solid var(--deck-line);
+  cursor: pointer;
+}
+.pauta-filtro[aria-pressed='true'] {
+  color: var(--ink);
+  border-color: var(--pauta);
+  background: rgba(var(--pauta-rgb), 0.12);
+}
+
+.pauta-linha {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  border-bottom: 1px solid var(--deck-line);
+}
+.pauta-linha[data-aberta] {
+  background: rgba(var(--pauta-rgb), 0.12);
+}
+.pauta-linha-abrir,
+.pauta-linha-simples {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 9px 6px;
+  background: none;
+  border: 0;
+  color: var(--ink);
+  font: inherit;
+  font-size: 16px;
+  line-height: 1.3;
+  text-align: left;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.pauta-linha-simples {
+  padding: 4px 0;
+  font-size: 15px;
+}
+.pauta-linha-abrir:hover,
+.pauta-linha-simples:hover,
+.pauta-filtro:hover {
+  background: rgba(255, 255, 255, 0.05);
+}
+.pauta-passo {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 16px;
+  line-height: 1.35;
+}
+/* o quadradinho é pequeno, a área do clique não */
+.pauta-marcar {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  flex-shrink: 0;
+  padding: 0;
+  margin-left: -10px;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+.pauta-x {
+  width: 34px;
+  height: 34px;
+  flex-shrink: 0;
+  background: none;
+  border: 0;
+  color: var(--ink-dim);
+  font-size: 18px;
+  cursor: pointer;
+}
+.pauta-juntar {
+  font: inherit;
+  font-size: 14px;
+  padding: 7px 9px;
+  max-width: 180px;
+  color: inherit;
+  background: transparent;
+  border: 2px solid currentColor;
+}
+.pauta-juntar option {
+  color: #17181c;
+  background: #fff;
+}
+.pauta-nao-e {
+  background: none;
+  border: 0;
+  padding: 8px 4px;
+  color: inherit;
+  font: inherit;
+  font-size: 14px;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.pauta-resumo {
+  background: none;
+  border: 0;
+  padding: 8px 0;
+  color: var(--ink-dim);
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+.pauta-uma-linha {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pauta-titulo {
+  field-sizing: content; /* cresce com o título; sem suporte, rola */
+  width: 100%;
+  box-sizing: border-box;
+  margin-left: -6px;
+  padding: 4px 6px;
+  resize: none;
+  background: transparent;
+  border: 1px solid transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1.25;
+}
+.pauta-titulo:hover,
+.pauta-titulo:focus {
+  border-color: var(--deck-line);
+}
+.pauta-campo-curto {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--ink-dim);
+}
+.pauta-aviso {
+  position: absolute;
+  left: 14px;
+  right: 14px;
+  bottom: 16px;
+  margin: 0 auto;
+  width: fit-content;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  box-sizing: border-box;
+  padding: 6px 6px 6px 14px;
+  background: var(--deck-2);
+  box-shadow: 4px 4px 0 #0b0c10;
+  font-size: 15px;
+}
+
 .pauta-botao:not(:disabled):active {
   transform: translate(2px, 2px);
   box-shadow: none !important;
 }
-.pauta-botao:not(:disabled):hover {
+.pauta-botao:not(:disabled):hover,
+.pauta-clicavel:hover {
   filter: brightness(1.15);
 }
-.pauta-clicavel:hover {
-  filter: brightness(1.18);
-}
-.pauta-clicavel:focus-visible,
-.pauta-botao:focus-visible {
+.pauta-tela :is(button, input, textarea, select, summary):focus-visible {
   outline: 2px dashed var(--pauta);
   outline-offset: 2px;
 }
+.pauta-tela ::placeholder {
+  color: var(--ink-dim);
+}
+/* a Safra usa as mesmas peças num painel lateral (`pauta-painel`): só o que é comum vale para ela */
 .pauta-painel ::placeholder {
   color: var(--ink-faint);
+}
+.pauta-clicavel:focus-visible,
+.pauta-painel .pauta-botao:focus-visible {
+  outline: 2px dashed var(--pauta);
+  outline-offset: 2px;
 }

@@ -26,6 +26,12 @@ export interface TarefaResumo {
   exemplo?: boolean
 }
 
+/** Uma linha da lista geral: a tarefa com a área dela. */
+export interface TarefaDaLista extends TarefaResumo {
+  frente_id: number
+  frente: string
+}
+
 export interface ItemChecklist {
   id: number
   tarefa_id: number
@@ -96,6 +102,16 @@ export interface Pergunta {
   na_fila: number
 }
 
+/** O que virou o quê: tarefa criada (`nova`) ou texto que entrou numa que já existia (aí vem o `texto`). */
+export interface Destino {
+  tarefa_id: number
+  titulo: string
+  frente: string
+  nova: boolean
+  texto_id: number
+  texto: string | null
+}
+
 export interface ResumoRodada {
   lidos: number
   organizados: number
@@ -104,6 +120,7 @@ export interface ResumoRodada {
   falhas: number
   devolvidos: number
   chamou_llm: boolean
+  destinos: Destino[]
   contexto?: { tarefas: number; falhas: number }
 }
 

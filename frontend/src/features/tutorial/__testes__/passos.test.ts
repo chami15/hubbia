@@ -5,10 +5,10 @@ import {
 } from '../passos'
 
 describe('passos do tutorial', () => {
-  it('cinco passos, na ordem combinada, cada um ancorado por nome (nunca por posição)', () => {
-    expect(PASSOS.map((p) => p.id)).toEqual(['sala', 'despejo', 'organizar', 'frentes', 'feedback'])
+  it('quatro passos, na ordem combinada, cada um ancorado por nome (nunca por posição)', () => {
+    expect(PASSOS.map((p) => p.id)).toEqual(['sala', 'despejo', 'lista', 'feedback'])
     expect(PASSOS[0].alvo).toEqual({ tipo: 'sala', agente: 'pauta' })
-    expect(PASSOS.slice(1).map((p) => p.alvo)).toEqual(['despejo', 'organizar', 'frentes', 'feedback'].map((chave) => ({ tipo: 'elemento', chave })))
+    expect(PASSOS.slice(1).map((p) => p.alvo)).toEqual(['despejo', 'lista', 'feedback'].map((chave) => ({ tipo: 'elemento', chave })))
   })
 
   it('o primeiro avança quando o painel da Pauta abre', () => {
@@ -18,40 +18,39 @@ describe('passos do tutorial', () => {
 
   it('fechar o painel no meio volta para a sala; no passo do feedback não precisa do painel', () => {
     expect(aoMudarPainel(2, false)).toBe(0)
-    expect(aoMudarPainel(3, true)).toBe(3)
-    expect(aoMudarPainel(4, false)).toBe(4)
+    expect(aoMudarPainel(2, true)).toBe(2)
+    expect(aoMudarPainel(3, false)).toBe(3)
     expect(aoMudarPainel(null, true)).toBeNull()
   })
 
   it('próximo: abre o painel no primeiro, avança no meio, conclui no último', () => {
     expect(acaoDoProximo(0)).toBe('abrir-painel')
     expect(acaoDoProximo(2)).toBe('avancar')
-    expect(acaoDoProximo(4)).toBe('concluir')
-    expect(avancar(3)).toBe(4)
-    expect(avancar(4)).toBeNull()
+    expect(acaoDoProximo(3)).toBe('concluir')
+    expect(avancar(2)).toBe(3)
+    expect(avancar(3)).toBeNull()
   })
 })
 
 describe('fazer o que o passo pede avança sozinho (pedido do chefe, 16/12)', () => {
   it('cada passo tem a sua ação; o da sala é abrir o painel (tratado por aoMudarPainel)', () => {
-    expect(PASSOS.map((p) => p.acao)).toEqual(['abriu-pauta', 'guardou-texto', 'organizou', 'abriu-frente', 'abriu-feedback'])
+    expect(PASSOS.map((p) => p.acao)).toEqual(['abriu-pauta', 'organizou', 'abriu-tarefa', 'abriu-feedback'])
   })
 
   it('a ação do passo atual avança para o próximo', () => {
-    expect(aoFazerAcao(1, 'guardou-texto')).toEqual({ proximo: 2 })
-    expect(aoFazerAcao(2, 'organizou')).toEqual({ proximo: 3 })
-    expect(aoFazerAcao(3, 'abriu-frente')).toEqual({ proximo: 4 })
+    expect(aoFazerAcao(1, 'organizou')).toEqual({ proximo: 2 })
+    expect(aoFazerAcao(2, 'abriu-tarefa')).toEqual({ proximo: 3 })
   })
 
   it('a ação do último passo conclui o tutorial', () => {
-    expect(aoFazerAcao(4, 'abriu-feedback')).toEqual({ proximo: null })
+    expect(aoFazerAcao(3, 'abriu-feedback')).toEqual({ proximo: null })
   })
 
   it('ação de outro passo, ou com o tutorial fechado, não muda nada', () => {
     // ex.: no passo de despejar, abrir o feedback não pode pular dois passos nem concluir
     expect(aoFazerAcao(1, 'abriu-feedback')).toBeNull()
-    expect(aoFazerAcao(3, 'guardou-texto')).toBeNull()
-    expect(aoFazerAcao(null, 'guardou-texto')).toBeNull()
+    expect(aoFazerAcao(2, 'organizou')).toBeNull()
+    expect(aoFazerAcao(null, 'organizou')).toBeNull()
   })
 })
 

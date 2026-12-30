@@ -22,6 +22,8 @@ export function iconeDaFrente(nome: string): 'trabalho' | 'faculdade' | 'pessoal
   return n === 'trabalho' || n === 'faculdade' || n === 'pessoal' ? n : 'postit'
 }
 
+export const COR_PRAZO = { vencido: 'var(--danger)', perto: 'var(--pauta)', normal: 'var(--ink-dim)' } as const
+
 export const CAMPO: CSSProperties = {
   width: '100%',
   boxSizing: 'border-box',
@@ -30,7 +32,7 @@ export const CAMPO: CSSProperties = {
   borderRadius: 0,
   color: 'var(--ink)',
   fontFamily: FONTE,
-  fontSize: 14,
-  padding: '7px 9px',
+  fontSize: 15,
+  padding: '9px 11px',
   colorScheme: 'dark',
 }

@@ -4,6 +4,15 @@ INSERT INTO checklist_itens (tarefa_id, texto, origem, ordem)
 VALUES (%s, %s, %s, (SELECT COALESCE(max(ordem), 0) + 1 FROM checklist_itens WHERE tarefa_id = %s))
 RETURNING id, tarefa_id, texto, ordem, feito, feito_em, origem;
 
+--QUERY: inserir_da_anotacao
+-- Passo que veio de um texto: guarda de qual, para dar para separar depois.
+INSERT INTO checklist_itens (tarefa_id, texto, origem, anotacao_id, ordem)
+VALUES (%s, %s, 'agente', %s, (SELECT COALESCE(max(ordem), 0) + 1 FROM checklist_itens WHERE tarefa_id = %s))
+RETURNING id;
+
+--QUERY: levar_da_anotacao
+UPDATE checklist_itens SET tarefa_id = %s WHERE anotacao_id = %s AND tarefa_id = %s;
+
 --QUERY: buscar_por_id
 SELECT id, tarefa_id, texto, ordem, feito, feito_em, origem FROM checklist_itens WHERE id = %s;
 

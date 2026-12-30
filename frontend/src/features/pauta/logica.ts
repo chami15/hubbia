@@ -1,5 +1,5 @@
-// Lógica pura do painel da Pauta (testada em __testes__/logica.test.ts): prazo em palavras, barra em blocos e a
-// navegação entre os níveis (frentes -> tarefas -> tarefa, e a revisão). Nada aqui toca DOM nem API.
+// Lógica pura do painel da Pauta (testada em __testes__/logica.test.ts): prazo em palavras, a lista
+// separada por data e o editar áreas. Nada aqui toca DOM nem API.
 
 /** Data local AAAA-MM-DD sem fuso: `new Date('2026-11-20')` seria meia-noite UTC, que no Brasil vira o dia anterior. */
 export function dataLocal(iso: string): Date {
@@ -28,39 +28,72 @@ export function prazoEmPalavras(prazo: string | null, hoje: Date): { texto: stri
   return { texto: `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}`, tom: 'normal' }
 }
 
-/** Barra de progresso em blocos (pixel): quantos dos `n` blocos acendem. Sem item, nenhum; com algum feito, ao menos um. */
-export function blocos(feitos: number, total: number, n = 8): boolean[] {
-  if (total <= 0) return Array(n).fill(false)
-  const cheios = feitos === 0 ? 0 : Math.max(1, Math.round((feitos / total) * n))
-  return Array.from({ length: n }, (_, i) => i < Math.min(n, cheios))
+// ------------------------------------------------------------------------------------------- a lista
+// Uma lista só, de todas as áreas, separada por QUANDO: "o que tem para hoje?" se responde olhando, sem abrir área por
+// área (no teste de uso ninguém achava onde a tarefa tinha ido parar).
+export type ChaveGrupo = 'atrasadas' | 'hoje' | 'semana' | 'depois' | 'sem-data'
+const TITULO_GRUPO: Record<ChaveGrupo, string> = {
+  atrasadas: 'Atrasadas', hoje: 'Hoje', semana: 'Próximos 7 dias', depois: 'Mais para frente', 'sem-data': 'Sem data',
 }
 
-export type Nivel =
-  | { tipo: 'frentes' }
-  | { tipo: 'frente'; frenteId: number }
-  | { tipo: 'tarefa'; frenteId: number; tarefaId: number }
-  | { tipo: 'revisao' }
+export interface NaLista {
+  titulo: string
+  prazo: string | null
+  status: 'aberta' | 'feita' | 'arquivada'
+  frente_id: number
+  exemplo?: boolean
+}
 
-/** Para onde o "voltar" leva. A revisão volta para as frentes; a tarefa, para a lista da frente dela. */
-export function voltar(n: Nivel): Nivel {
-  if (n.tipo === 'tarefa') return { tipo: 'frente', frenteId: n.frenteId }
-  return { tipo: 'frentes' }
+/** As abertas por data (grupo vazio não aparece) e, à parte, as que já saíram da frente. A ordem que veio se mantém.
+ *  Exemplo tem lugar próprio, no fim: misturado, ele "vencia" e dava bronca por uma tarefa que nem é da pessoa. */
+export function agrupar<T extends NaLista>(tarefas: T[], hoje: Date): { grupos: { chave: ChaveGrupo; titulo: string; tarefas: T[] }[]; exemplos: T[]; terminadas: T[] } {
+  const por: Record<ChaveGrupo, T[]> = { atrasadas: [], hoje: [], semana: [], depois: [], 'sem-data': [] }
+  for (const t of tarefas) {
+    if (t.status !== 'aberta' || t.exemplo) continue
+    const dias = t.prazo ? diasAte(t.prazo, hoje) : null
+    por[dias === null ? 'sem-data' : dias < 0 ? 'atrasadas' : dias === 0 ? 'hoje' : dias <= 7 ? 'semana' : 'depois'].push(t)
+  }
+  const chaves = Object.keys(por) as ChaveGrupo[]
+  return {
+    grupos: chaves.filter((c) => por[c].length).map((chave) => ({ chave, titulo: TITULO_GRUPO[chave], tarefas: por[chave] })),
+    exemplos: tarefas.filter((t) => t.exemplo && t.status === 'aberta'),
+    terminadas: tarefas.filter((t) => t.status !== 'aberta'),
+  }
+}
+
+/** Área escolhida (null = todas) e busca pelo título, sem ligar para acento nem maiúscula. */
+export function filtrar<T extends NaLista>(tarefas: T[], frenteId: number | null, busca: string): T[] {
+  const alvo = normalizarNome(busca)
+  return tarefas.filter((t) => (frenteId === null || t.frente_id === frenteId) && (!alvo || normalizarNome(t.titulo).includes(alvo)))
+}
+
+/** Tudo o que foi escrito e que o título e o resumo não mostram fica à vista, como nota: no teste de uso o "vestido M" e
+ *  o "10h" sumiam e a pessoa concluía que o app tinha perdido. O despejo inteiro (`duplicada`) mistura assuntos: fora. */
+export function notasSoltas<T extends { id: number; texto: string; status: string }>(textos: T[], contexto: { fontes: number[] }[], titulo: string): T[] {
+  const resumidas = new Set(contexto.flatMap((c) => c.fontes))
+  return textos.filter((t) => t.status !== 'duplicada' && !resumidas.has(t.id) && normalizarNome(t.texto) !== normalizarNome(titulo)).reverse()
 }
 
 export const nomeDaFrente = (nome: string): string => nome.charAt(0).toUpperCase() + nome.slice(1)
 
-/** O que a rodada fez, numa frase curta (vira aviso no painel). Nada feito = diz isso, em vez de silêncio. */
-export function resumoDaRodada(r: { organizados: number; perguntas: number; duplicados: number; falhas: number; lidos: number; contexto?: { tarefas: number } }): string {
+const vezes = (n: number, um: string, muitos: string) => `${n} ${n === 1 ? um : muitos}`
+
+/** O que a Pauta fez com o despejo, em uma frase. A lista de onde cada coisa foi parar vem logo abaixo (`destinos`). */
+export function resumoDaRodada(r: { perguntas: number; duplicados: number; falhas: number; devolvidos?: number; destinos?: { nova: boolean }[] }): string {
+  const novas = r.destinos?.filter((d) => d.nova).length ?? 0
+  const juntas = (r.destinos?.length ?? 0) - novas
   const partes: string[] = []
-  if (r.organizados) partes.push(`${r.organizados} organizado${r.organizados > 1 ? 's' : ''}`)
-  if (r.perguntas) partes.push(`${r.perguntas} pergunta${r.perguntas > 1 ? 's' : ''}`)
-  if (r.duplicados) partes.push(`${r.duplicados} repetido${r.duplicados > 1 ? 's' : ''}`)
-  if (r.falhas) partes.push(`${r.falhas} com erro`)
-  if (r.contexto?.tarefas) partes.push(`contexto de ${r.contexto.tarefas} tarefa${r.contexto.tarefas > 1 ? 's' : ''}`)
-  return partes.length ? partes.join(' · ') : 'Nada novo para organizar.'
+  if (novas) partes.push(vezes(novas, 'tarefa nova', 'tarefas novas'))
+  if (juntas) partes.push(`juntei ${vezes(juntas, 'coisa', 'coisas')} em tarefa que já existia`)
+  if (r.duplicados) partes.push(vezes(r.duplicados, 'repetido', 'repetidos'))
+  if (r.falhas) partes.push(`${r.falhas} que não consegui ler`)
+  if (r.devolvidos) partes.push(`${r.devolvidos} para a próxima`)
+  if (partes.length) partes[0] = partes[0][0].toUpperCase() + partes[0].slice(1)
+  return partes.length ? partes.join(', ') + '.' : r.perguntas ? 'Preciso de uma resposta sua:' : 'Nada novo para organizar.'
 }
 
-// ------------------------------------------------------------------------------------------- editar frentes
+// ------------------------------------------------------------------------------------------- editar áreas
+// Na tela é "área" (no teste de uso "frente" não disse nada a ninguém); no código e no banco continua `frente`.
 // O backend é quem manda (nome único, 409 com tarefa aberta, pelo menos uma); isto só evita mandar o que com certeza
 // volta recusado e dá a frase na hora. A comparação é a mesma do backend (`normalizar`): sem maiúscula, acento ou
 // pontuação, porque é assim que o nome que o LLM devolve é casado com a frente.
@@ -78,11 +111,11 @@ export function normalizarNome(nome: string): string {
 /** Frase do problema com o nome, ou `null` se dá para mandar. `ignorarId`: a própria frente, ao renomear. */
 export function problemaNoNomeDaFrente(nome: string, frentes: { id: number; nome: string }[], ignorarId?: number): string | null {
   const limpo = nome.trim()
-  if (!limpo) return 'O nome da frente não pode ficar vazio.'
-  if (!normalizarNome(limpo)) return 'O nome da frente precisa ter pelo menos uma letra ou número.'
-  if (limpo.length > FRENTE_NOME_MAX) return `O nome da frente pode ter no máximo ${FRENTE_NOME_MAX} caracteres.`
+  if (!limpo) return 'O nome da área não pode ficar vazio.'
+  if (!normalizarNome(limpo)) return 'O nome da área precisa ter pelo menos uma letra ou número.'
+  if (limpo.length > FRENTE_NOME_MAX) return `O nome da área pode ter no máximo ${FRENTE_NOME_MAX} caracteres.`
   const igual = frentes.find((f) => f.id !== ignorarId && normalizarNome(f.nome) === normalizarNome(limpo))
-  return igual ? `Já existe uma frente chamada “${igual.nome}”.` : null
+  return igual ? `Já existe uma área chamada “${igual.nome}”.` : null
 }
 
 /** A ordem nova (lista inteira de ids, como o backend pede) ao subir (-1) ou descer (+1) uma frente; `null` na ponta. */
@@ -97,7 +130,7 @@ export function moverFrente(ids: number[], id: number, delta: -1 | 1): number[] 
 
 /** Pode tentar apagar? A trava de verdade é o 409 do backend; isto deixa o botão desligado com o porquê no título. */
 export function motivoParaNaoApagar(frente: { abertas: number }, totalDeFrentes: number): string | null {
-  if (totalDeFrentes <= 1) return 'Precisa ficar pelo menos uma frente.'
+  if (totalDeFrentes <= 1) return 'Precisa ficar pelo menos uma área.'
   if (frente.abertas > 0) return `Tem ${frente.abertas} tarefa${frente.abertas > 1 ? 's abertas' : ' aberta'}: mova antes de apagar.`
   return null
 }

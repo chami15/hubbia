@@ -206,7 +206,7 @@ class TestPautaEnxergaAsFrentes:
             resumo = await org.organizar()
         assert resumo["falhas"] == 1 and resumo["organizados"] == 1
         falha = executar_query("anotacoes:buscar_por_id", params=(ruim["id"],))[0]
-        assert falha["status"] == "falhou" and "frente que não existe" in falha["erro"]
+        assert falha["status"] == "falhou" and "área que não existe" in falha["erro"]
         assert executar_query("tarefas:listar_da_frente", params=(_id("trabalho"), False))[0]["titulo"] == "Certo"
 
     async def test_pergunta_esconde_frente_apagada_e_mostra_nome_novo(self, org, pauta, client):
@@ -215,16 +215,16 @@ class TestPautaEnxergaAsFrentes:
                    new=_llm(_decisao(t["id"], confianca="duvida", nova_titulo="Ler", nova_frente="trabalho"))):
             await org.organizar()
         pergunta = client.get("/pauta/perguntas/atual").json()
-        apagada = next(o for o in pergunta["opcoes"] if o["rotulo"] == "Tarefa nova em pessoal")
+        apagada = next(o for o in pergunta["opcoes"] if o["rotulo"] == "Pessoal")
 
         pauta.apagar_frente(_id("pessoal"))
         pauta.renomear_frente(_id("faculdade"), "Mestrado")
         rotulos = [o["rotulo"] for o in client.get("/pauta/perguntas/atual").json()["opcoes"]]
-        assert "Tarefa nova em pessoal" not in rotulos and "Tarefa nova em Mestrado" in rotulos
+        assert "Pessoal" not in rotulos and "Mestrado" in rotulos
 
         # responder pela opção escondida (tela antiga aberta) não cria tarefa aberta em frente apagada
         r = client.post(f"/pauta/perguntas/{pergunta['id']}/resposta", json={"opcao": apagada["indice"]})
         assert r.status_code == 409 and "apagada" in r.json()["detail"]
-        mestrado = next(o for o in client.get("/pauta/perguntas/atual").json()["opcoes"] if o["rotulo"] == "Tarefa nova em Mestrado")
+        mestrado = next(o for o in client.get("/pauta/perguntas/atual").json()["opcoes"] if o["rotulo"] == "Mestrado")
         r = client.post(f"/pauta/perguntas/{pergunta['id']}/resposta", json={"opcao": mestrado["indice"]})
         assert r.status_code == 200 and r.json()["tarefa"]["frente"] == "Mestrado"

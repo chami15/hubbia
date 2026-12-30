@@ -3,13 +3,22 @@
 import type { Idioma } from './conteudo.ts'
 
 export const CODIGOS = [
-  'email_invalido', 'sem_consentimento', 'muitas_tentativas', 'texto_curto', 'texto_longo', 'espere',
+  'email_vazio', 'email_espaco', 'email_sem_arroba', 'email_arroba_demais', 'email_sem_nome', 'email_sem_dominio',
+  'email_caractere', 'email_dominio', 'email_invalido', 'sem_consentimento', 'muitas_tentativas', 'texto_curto', 'texto_longo', 'espere',
   'limite_diario', 'esgotado_hoje', 'erro_ia', 'rede', 'generico',
 ] as const
 export type Codigo = (typeof CODIGOS)[number]
 
 export const MENSAGENS: Record<Idioma, Record<Codigo, string> & Record<string, string>> = {
   pt: {
+    email_vazio: 'Escreve seu e-mail primeiro.',
+    email_espaco: 'O e-mail não pode ter espaço no meio.',
+    email_sem_arroba: 'Faltou o @. Exemplo: voce@email.com',
+    email_arroba_demais: 'Tem mais de um @ aí. Deixa só um.',
+    email_sem_nome: 'Faltou a parte antes do @. Exemplo: voce@email.com',
+    email_sem_dominio: 'Faltou a parte depois do @. Exemplo: voce@email.com',
+    email_caractere: 'Aqui não dá para usar aspas, acento ou símbolo diferente.',
+    email_dominio: 'O final não parece certo. Depois do @ vai algo como email.com',
     email_invalido: 'Esse e-mail não parece certo. Confere?',
     sem_consentimento: 'Marca a caixinha para eu poder te mandar o e-mail.',
     muitas_tentativas: 'Muitas tentativas seguidas. Tenta de novo daqui a pouco.',
@@ -32,6 +41,14 @@ export const MENSAGENS: Record<Idioma, Record<Codigo, string> & Record<string, s
     caracteres: 'caracteres',
   },
   en: {
+    email_vazio: 'Type your email first.',
+    email_espaco: 'An email cannot have spaces in it.',
+    email_sem_arroba: 'The @ is missing. Example: you@email.com',
+    email_arroba_demais: 'There is more than one @. Keep just one.',
+    email_sem_nome: 'The part before the @ is missing. Example: you@email.com',
+    email_sem_dominio: 'The part after the @ is missing. Example: you@email.com',
+    email_caractere: 'Quotes, accents and unusual symbols do not work here.',
+    email_dominio: 'The ending does not look right. After the @ goes something like email.com',
     email_invalido: 'That email does not look right. Mind checking it?',
     sem_consentimento: 'Tick the box so I can send you the email.',
     muitas_tentativas: 'Too many tries in a row. Try again in a bit.',

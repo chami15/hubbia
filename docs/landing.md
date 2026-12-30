@@ -25,6 +25,10 @@ O que é, onde mora e por que é assim. Deploy: `docs/deploy-vps.md` seção 8.
   a data no topo de `docs/politica-de-privacidade.md`). IP nunca ao lado do e-mail: só um HMAC com chave e data,
   apagado em 24 h. Texto da demo não é gravado (`organizar_lote(..., guardar_texto=False)`: custo vai para
   `tick_execucoes` sem o prompt). Double opt-in fica para quando houver envio de e-mail.
+- **E-mail:** só letras, números e `. _ % + -`, um @, nome antes e domínio com final depois; cada erro tem aviso próprio,
+  já ao sair do campo. A regra existe no site e no backend, e os testes dos dois leem `site/src/__testes__/emails.json`.
+  Apóstrofo e acento são válidos na RFC, mas recusados de propósito (decisão do chefe). Isso é higiene da lista: contra
+  SQL injection quem protege é o parâmetro da query.
 - **Demo:** 3 por dia por visitante, 30 s entre tentativas, 40 a 600 caracteres, teto global diário pelo orçamento normal
   (`ORCAMENTO_DIARIO_USD` do container), campo-armadilha contra robô. Falhou a IA: a tentativa volta para o visitante.
   Usa um escritório de exemplo fixo (`resolvers/publico.py::TAREFAS_DEMO`, o mesmo que a página mostra; teste garante).

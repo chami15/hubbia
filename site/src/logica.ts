@@ -1,14 +1,25 @@
 // Regras do site sem DOM, para testar (src/__testes__/logica.test.ts). main.ts só liga isto à página.
 import type { Idioma } from './conteudo.ts'
-import { MENSAGENS } from './mensagens.ts'
+import { MENSAGENS, type Codigo } from './mensagens.ts'
 
 export const TEXTO_MIN = 40 // iguais aos do backend (resolvers/publico.py): o site avisa antes, o servidor garante
 export const TEXTO_MAX = 600
 
-/** Mesma regra do backend: algo@algo.tld, sem espaço. A validação de verdade é a de lá. */
-export function emailValido(email: string): boolean {
-  const e = email.trim()
-  return e.length <= 254 && /^[^@\s]{1,64}@[^@\s]+\.[^@\s]{2,}$/.test(e)
+/** Código do que está errado no e-mail, ou null. Mesma regra de backend/resolvers/publico.py::erro_do_email (os dois
+ *  testes leem emails.json). Aqui serve para avisar na hora; quem garante é o servidor. */
+export function erroDoEmail(bruto: string): Codigo | null {
+  const email = bruto.trim()
+  if (!email) return 'email_vazio'
+  if (/\s/.test(email)) return 'email_espaco'
+  const partes = email.split('@')
+  if (partes.length === 1) return 'email_sem_arroba'
+  if (partes.length > 2) return 'email_arroba_demais'
+  const [nome, dominio] = partes
+  if (!nome) return 'email_sem_nome'
+  if (!dominio) return 'email_sem_dominio'
+  if (/[^A-Za-z0-9._%+@-]/.test(email)) return 'email_caractere'
+  if (email.length > 254 || nome.length > 64 || !/^[A-Za-z0-9_%+-]+(\.[A-Za-z0-9_%+-]+)*$/.test(nome)) return 'email_invalido'
+  return /^([A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?\.)+([A-Za-z]{2,63}|xn--[A-Za-z0-9-]{1,59})$/.test(dominio) ? null : 'email_dominio'
 }
 
 export type EstadoTexto = 'vazio' | 'curto' | 'ok' | 'longo'

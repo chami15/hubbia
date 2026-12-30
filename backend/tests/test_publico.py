@@ -8,6 +8,7 @@ O que se prova:
   * o IP nunca é guardado: só o HMAC do dia;
   * a lista de tarefas de exemplo é a mesma no backend e no site.
 """
+import json
 import pathlib
 from datetime import date
 from unittest.mock import AsyncMock, MagicMock, patch
@@ -21,6 +22,8 @@ from tests.helpers import registrar_gasto, resultado_agente, resultado_llm
 from utils.query_executor import executar_query
 
 RAIZ = pathlib.Path(__file__).resolve().parents[2]
+# [e-mail, código do erro ou null]: a mesma tabela que o teste do site lê, para as duas validações nunca divergirem.
+EMAILS = json.loads((RAIZ / "site/src/__testes__/emails.json").read_text(encoding="utf-8"))
 TEXTO = "preciso levar o carro na oficina essa semana, tá fazendo um barulho estranho"
 
 
@@ -96,10 +99,16 @@ class TestListaDeEspera:
         assert (r.status_code, r.json()["detail"]) == (422, "sem_consentimento")
         assert _sql("SELECT count(*) AS n FROM lista_espera")[0]["n"] == 0
 
-    @pytest.mark.parametrize("email", ["", "ana", "ana@", "@x.com", "ana@x", "a b@x.com", "a@" + "x" * 300 + ".com"])
-    def test_email_invalido(self, publico, email):
+    @pytest.mark.parametrize(("email", "codigo"), EMAILS)
+    def test_email_diz_o_que_esta_errado(self, publico, email, codigo):
         r = self._entrar(publico, email=email)
-        assert r.status_code == 422
+        assert (r.status_code, r.json().get("detail")) == ((422, codigo) if codigo else (201, None))
+        assert _sql("SELECT count(*) AS n FROM lista_espera")[0]["n"] == (0 if codigo else 1)
+
+    def test_regressao_email_com_aspas_entrava_na_lista(self, publico):
+        # O chefe testou SQL injection e "a'--@x.com" foi gravado: inofensivo (texto), mas lixo que nunca recebe e-mail.
+        assert self._entrar(publico, email="a'--@x.com").json()["detail"] == "email_caractere"
+        assert _sql("SELECT count(*) AS n FROM lista_espera")[0]["n"] == 0
 
     def test_repetido_nao_revela_e_nao_duplica(self, publico):
         assert self._entrar(publico).status_code == 201
@@ -304,7 +313,9 @@ class TestAtaques:
     def test_sql_injection_vira_texto_comum(self, publico):
         email = "a');DROP_TABLE_lista_espera;--@x.com"
         r = publico.post("/publico/lista-espera", json={"email": email, "idioma": "pt", "consentimento": True})
-        assert r.status_code == 201
+        assert r.status_code == 422  # 1ª camada: a validação recusa as aspas
+        # 2ª camada, a que garante: mesmo passando direto pela query, o ataque é só um valor e nada executa
+        executar_query("publico:inscrever", params=(email, "pt", settings.versao_politica), commit=True)
         assert _sql("SELECT email FROM lista_espera")[0]["email"] == email
         with patch("agents.pauta.agente.organizar_lote", new=_llm()):
             assert self._demo(publico, "'; DELETE FROM publico_usos; DROP TABLE lista_espera; -- " * 3).status_code == 200

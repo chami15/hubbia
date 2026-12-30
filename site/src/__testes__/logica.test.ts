@@ -1,11 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { codigoDaResposta, deveTocarVideo, emailValido, escapar, estadoDoTexto, formatarPrazo, mensagemDoErro } from '../logica.ts'
+import { codigoDaResposta, deveTocarVideo, erroDoEmail, escapar, estadoDoTexto, formatarPrazo, mensagemDoErro } from '../logica.ts'
+import EMAILS from './emails.json'
 import { CODIGOS, MENSAGENS } from '../mensagens.ts'
 
-describe('emailValido (mesma regra do backend)', () => {
-  it.each(['ana@exemplo.com', ' ana@exemplo.com.br ', 'a.b+c@x.io'])('aceita %s', (e) => expect(emailValido(e)).toBe(true))
-  it.each(['', 'ana', 'ana@', '@x.com', 'ana@x', 'a b@x.com', `a@${'x'.repeat(300)}.com`])('recusa %s', (e) =>
-    expect(emailValido(e)).toBe(false))
+describe('erroDoEmail (emails.json é a mesma tabela do teste do backend)', () => {
+  it.each(EMAILS as [string, string | null][])('%s: %s', (email, codigo) => expect(erroDoEmail(email)).toBe(codigo))
 })
 
 describe('estadoDoTexto (limites iguais aos do backend: 40 a 600)', () => {
@@ -20,6 +19,9 @@ describe('estadoDoTexto (limites iguais aos do backend: 40 a 600)', () => {
 })
 
 describe('mensagens de erro', () => {
+  it('todo erro de e-mail tem frase própria', () => {
+    for (const [, c] of EMAILS as [string, string | null][]) if (c) expect(CODIGOS).toContain(c)
+  })
   it('todo código que o backend devolve tem frase nas duas línguas', () => {
     for (const idioma of ['pt', 'en'] as const) for (const c of CODIGOS) expect(MENSAGENS[idioma][c], `${idioma}/${c}`).toBeTruthy()
   })

@@ -37,7 +37,11 @@ LISTA_GERAL_POR_HORA = 120
 _DATA = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 # Controle e invisíveis (inclui os que invertem a direção do texto, usados para esconder instrução): fora, menos a quebra de linha.
 _INVISIVEIS = re.compile(r"[\x00-\x09\x0b-\x1f\x7f\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]")
-_EMAIL = re.compile(r"^[^@\s]{1,64}@[^@\s]+\.[^@\s]{2,}$")
+# E-mail: só o que provedor de verdade usa. A RFC aceita aspas e apóstrofo, mas aqui isso é teste de ataque ou erro de
+# digitação, e o endereço nunca receberia o aviso da vaga. Quem impede SQL injection é o parâmetro da query, não isto.
+_EMAIL_NOME = re.compile(r"[A-Za-z0-9_%+-]+(\.[A-Za-z0-9_%+-]+)*")
+_EMAIL_DOMINIO = re.compile(r"([A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?\.)+([A-Za-z]{2,63}|xn--[A-Za-z0-9-]{1,59})")
+_EMAIL_CARACTERE_RUIM = re.compile(r"[^A-Za-z0-9._%+@-]")
 
 # Escritório de exemplo da demo. Tudo inventado. Os títulos aparecem também no site (site/src/conteudo.ts),
 # e tests/test_publico.py confere que os dois lados batem.
@@ -99,14 +103,37 @@ def devolver(uso: int) -> None:
     executar_query("publico:devolver_uso", params=(uso,), commit=True)
 
 
+def erro_do_email(email: str) -> str | None:
+    """Código do que está errado, ou None. Mesma regra de site/src/logica.ts::erroDoEmail (tabela de casos única)."""
+    email = email.strip()
+    if not email:
+        return "email_vazio"
+    if re.search(r"\s", email):
+        return "email_espaco"
+    if "@" not in email:
+        return "email_sem_arroba"
+    if email.count("@") > 1:
+        return "email_arroba_demais"
+    nome, dominio = email.split("@")
+    if not nome:
+        return "email_sem_nome"
+    if not dominio:
+        return "email_sem_dominio"
+    if _EMAIL_CARACTERE_RUIM.search(email):
+        return "email_caractere"
+    if len(email) > 254 or len(nome) > 64 or not _EMAIL_NOME.fullmatch(nome):
+        return "email_invalido"
+    return None if _EMAIL_DOMINIO.fullmatch(dominio) else "email_dominio"
+
+
 def inscrever(email: str, idioma: str, consentimento: bool, armadilha: str, ip: str) -> None:
     if armadilha:  # campo escondido que só robô preenche: finge que deu certo e não grava nada
         return
     email = email.strip()
     if not consentimento:
         raise ErroPublico("sem_consentimento", 422)
-    if len(email) > 254 or not _EMAIL.match(email):
-        raise ErroPublico("email_invalido", 422)
+    if erro := erro_do_email(email):
+        raise ErroPublico(erro, 422)
     _reservar("lista", ip, LISTA_POR_HORA, 3600)
     if executar_query("publico:contar_lista_geral", params=(3600,))[0]["n"] > LISTA_GERAL_POR_HORA:
         raise ErroPublico("muitas_tentativas", 429)

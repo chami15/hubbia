@@ -3,7 +3,7 @@
 import type { Idioma } from './conteudo.ts'
 import { icone } from './icones.ts'
 import {
-  TEXTO_MAX, codigoDaResposta, deveTocarVideo, emailValido, escapar, estadoDoTexto, formatarPrazo, mensagemDoErro,
+  TEXTO_MAX, codigoDaResposta, deveTocarVideo, erroDoEmail, escapar, estadoDoTexto, formatarPrazo, mensagemDoErro,
 } from './logica.ts'
 import { MENSAGENS } from './mensagens.ts'
 
@@ -76,13 +76,31 @@ function iniciarListas() {
   for (const form of document.querySelectorAll<HTMLFormElement>('form[data-lista]')) {
     const retorno = form.querySelector<HTMLElement>('.lista-retorno')!
     const botao = form.querySelector<HTMLButtonElement>('button[type=submit]')!
+    const campo = form.querySelector<HTMLInputElement>('input[type=email]')!
+    // Avisa ao sair do campo (não a cada letra: ninguém gosta de levar bronca no meio da palavra). Corrigiu, some.
+    const limparErro = () => {
+      retorno.textContent = ''
+      retorno.classList.remove('erro')
+      campo.removeAttribute('aria-invalid')
+    }
+    campo.addEventListener('blur', () => {
+      const erro = campo.value.trim() ? erroDoEmail(campo.value) : null
+      if (erro) mostrarErroDoEmail(retorno, erro, campo)
+    })
+    campo.addEventListener('input', () => {
+      if (campo.hasAttribute('aria-invalid') && !erroDoEmail(campo.value)) limparErro()
+    })
     form.addEventListener('submit', async (ev) => {
       ev.preventDefault()
       const dados = new FormData(form)
       const email = String(dados.get('email') ?? '')
       const consentimento = dados.get('consentimento') === 'on'
-      retorno.classList.remove('erro')
-      if (!emailValido(email)) return mostrarErro(retorno, 'email_invalido', form.querySelector('input[type=email]'))
+      limparErro()
+      const erro = erroDoEmail(email)
+      if (erro) {
+        mostrarErroDoEmail(retorno, erro, campo)
+        return campo.focus()
+      }
       if (!consentimento) return mostrarErro(retorno, 'sem_consentimento', form.querySelector('input[type=checkbox]'))
       botao.disabled = true
       retorno.textContent = m.enviando
@@ -93,6 +111,11 @@ function iniciarListas() {
       form.innerHTML = `<p class="lista-sucesso" role="status">${icone('ok')} ${escapar(form.dataset.sucesso ?? '')}</p>`
     })
   }
+}
+
+function mostrarErroDoEmail(onde: HTMLElement, codigo: string, campo: HTMLInputElement) {
+  mostrarErro(onde, codigo)
+  campo.setAttribute('aria-invalid', 'true')
 }
 
 function mostrarErro(onde: HTMLElement, codigo: string, focar?: HTMLElement | null) {

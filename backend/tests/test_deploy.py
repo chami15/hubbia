@@ -336,6 +336,14 @@ class TestApiPublica:
         assert "X-Forwarded-For $proxy_add_x_forwarded_for" not in conf
         assert "hubbia-publico-api:8000" in conf
 
+    def test_nginx_freia_rajada_por_visitante_antes_do_backend(self):
+        # Chave pelo último X-Forwarded-For: com $remote_addr (o Traefik) o freio valeria para o site inteiro, e com o
+        # primeiro valor o atacante escolheria a própria chave mandando um cabeçalho falso.
+        conf = (DEPLOY / "site" / "nginx.conf").read_text()
+        assert "limit_req_zone $ip_visitante" in conf and "limit_req zone=publico" in conf
+        assert "limit_req_status 429;" in conf
+        assert '"~(?<ultimo>[^,\\s]+)\\s*$" $ultimo;' in conf
+
 
 def test_regressao_compose_de_dev_publicava_banco_e_adminer_na_rede():
     # #43: "5000:5432" e "8080:8080" sem IP publicam em 0.0.0.0. Com as senhas de dev no repositório público, qualquer

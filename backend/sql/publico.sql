@@ -24,3 +24,7 @@ WHERE tipo = %s AND ip_hash = %s AND id <> %s AND criado_em > now() - make_inter
 
 --QUERY: devolver_uso
 DELETE FROM publico_usos WHERE id = %s
+
+--QUERY: contar_lista_geral
+-- Tentativas na lista na janela (segundos), somando todos os visitantes (o uso de quem está tentando já entrou).
+SELECT count(*) AS n FROM publico_usos WHERE tipo = 'lista' AND criado_em > now() - make_interval(secs => %s)

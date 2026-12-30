@@ -17,7 +17,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from openai import OpenAIError
 
-from routers import agenda, agentes, feedback, financeiro, infra, interacao, mensagens, norte, pauta, relogio, safra, saude, tick
+from routers import agenda, agentes, feedback, financeiro, infra, interacao, mensagens, norte, pauta, publico, relogio, safra, saude, tick
 from config import settings
 from utils import agentes_ativos, orcamento
 from agents._shared.execucoes import expurgar_se_preciso
@@ -65,6 +65,8 @@ async def erro_de_provedor_solto(_request: Request, exc: ErroDeProvedor) -> JSON
 def criar_app() -> FastAPI:
     """Monta o app a partir do `settings` do momento. Função (e não só o `app` do módulo) para os testes montarem
     um app no modo produto sem reimportar nada."""
+    if settings.modo_publico:
+        return _criar_app_publico()
     ligados = agentes_ativos.ativos()  # nome desconhecido em AGENTES_ATIVOS levanta aqui: o backend nem sobe
     orcamento.tetos_por_agente()  # idem para ORCAMENTO_DIARIO_POR_AGENTE mal escrito
 
@@ -85,6 +87,24 @@ def criar_app() -> FastAPI:
     for especialidade, router in _ROUTERS_DE_AGENTE.items():
         if especialidade in ligados:
             app.include_router(router)
+
+    @app.get("/health", tags=["infra"])
+    def health():
+        return {"status": "ok"}
+
+    return app
+
+
+def _criar_app_publico() -> FastAPI:
+    """Backend do site público: só lista de espera e demo, mais o health. Nenhuma rota do escritório (nem tick, nem
+    agentes): quem chega pela internet sem senha não alcança nada além disto. Mesma origem do site (hubbia.ia.br/api),
+    então sem CORS."""
+    if not settings.publico_segredo:
+        raise RuntimeError("MODO_PUBLICO sem PUBLICO_SEGREDO: o limite de uso precisa dele para embaralhar o IP.")
+    app = FastAPI(title="hubbia, site público", version="0.1.0", lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
+    app.add_exception_handler(OpenAIError, erro_da_openai)
+    app.add_exception_handler(ErroDeProvedor, erro_de_provedor_solto)
+    app.include_router(publico.router)
 
     @app.get("/health", tags=["infra"])
     def health():

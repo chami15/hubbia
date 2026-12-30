@@ -1,0 +1,165 @@
+"""Site público (hubbia.ia.br): lista de espera e a demo da Pauta. Só roda no backend em MODO_PUBLICO.
+
+Os erros saem como CÓDIGO (ex.: "limite_diario"), não como frase: o site tem duas línguas e traduz do lado dele
+(site/src/textos.ts). O router só transforma `ErroPublico` em status + código.
+
+Custo (princípio 2 do projeto): toda trava que não gasta vem ANTES da chamada. Ordem da demo: campo-armadilha, tamanho
+do texto, orçamento do dia, limite do visitante (reserva o uso), e só então a IA. Falhou a IA: o uso é devolvido.
+O teto em dólar é o orçamento normal do backend (ORCAMENTO_DIARIO_USD do banco público, US$ 0,30 no deploy):
+o mesmo `orcamento.garantir` que protege o hubbia do chefe protege a demo.
+
+LGPD: o texto do visitante não é guardado (organizar_lote com guardar_texto=False) e o IP só existe como HMAC do dia.
+"""
+import hashlib
+import hmac
+import re
+from datetime import date, datetime
+from zoneinfo import ZoneInfo
+
+from config import settings
+from utils import orcamento
+from utils.query_executor import executar_query
+
+
+class ErroPublico(Exception):
+    def __init__(self, codigo: str, status: int):
+        super().__init__(codigo)
+        self.codigo, self.status = codigo, status
+
+
+TEXTO_MIN, TEXTO_MAX = 40, 600     # curto demais não mostra nada (e é o spam barato); longo demais custa
+PEDACOS_MAX = 5                     # cada linha vira um texto da Pauta, como no app
+DEMO_POR_DIA, DEMO_INTERVALO_S = 3, 30
+LISTA_POR_HORA = 5
+_EMAIL = re.compile(r"^[^@\s]{1,64}@[^@\s]+\.[^@\s]{2,}$")
+
+# Escritório de exemplo da demo. Tudo inventado. Os títulos aparecem também no site (site/index.html e en/index.html),
+# e tests/test_publico.py confere que os dois lados batem.
+TAREFAS_DEMO = {
+    "pt": {
+        "frentes": ["trabalho", "pessoal", "estudos"],
+        "tarefas": [
+            {"id": 1, "frente": "trabalho", "titulo": "Apresentação para o cliente", "termos": ["apresentação", "cliente", "slides", "reunião"]},
+            {"id": 2, "frente": "trabalho", "titulo": "Fechar o orçamento do mês", "termos": ["orçamento", "planilha", "custos", "financeiro"]},
+            {"id": 3, "frente": "pessoal", "titulo": "Consertar o carro", "termos": ["carro", "oficina", "mecânico", "revisão"]},
+            {"id": 4, "frente": "pessoal", "titulo": "Organizar a viagem de férias", "termos": ["viagem", "férias", "passagem", "hotel"]},
+            {"id": 5, "frente": "estudos", "titulo": "Curso de inglês", "termos": ["inglês", "aula", "curso", "lição"]},
+        ],
+    },
+    "en": {
+        "frentes": ["work", "personal", "studies"],
+        "tarefas": [
+            {"id": 1, "frente": "work", "titulo": "Client presentation", "termos": ["presentation", "client", "slides", "meeting"]},
+            {"id": 2, "frente": "work", "titulo": "Close the monthly budget", "termos": ["budget", "spreadsheet", "costs", "finance"]},
+            {"id": 3, "frente": "personal", "titulo": "Fix the car", "termos": ["car", "garage", "mechanic", "service"]},
+            {"id": 4, "frente": "personal", "titulo": "Plan the vacation trip", "termos": ["trip", "vacation", "flight", "hotel"]},
+            {"id": 5, "frente": "studies", "titulo": "Spanish course", "termos": ["spanish", "class", "course", "lesson"]},
+        ],
+    },
+}
+# O prompt da Pauta é em português; sem isto, título novo de visitante em inglês saía em português.
+_IDIOMA_DA_SAIDA = "\n- Escreva títulos e itens no mesmo idioma dos TEXTOS."
+
+
+def hash_ip(ip: str, hoje: date | None = None) -> str:
+    """HMAC do IP com o segredo e a data: serve para contar usos no dia e não volta ao IP (nem liga dias diferentes)."""
+    hoje = hoje or datetime.now(ZoneInfo(settings.timezone_padrao)).date()
+    return hmac.new(settings.publico_segredo.encode(), f"{hoje.isoformat()}|{ip}".encode(), hashlib.sha256).hexdigest()
+
+
+def _reservar(tipo: str, ip: str, limite: int, janela_s: int, intervalo_s: int = 0) -> int:
+    """Reserva um uso ANTES do trabalho e confere depois de inserido: dois pedidos ao mesmo tempo não passam juntos
+    do limite (o segundo se vê na contagem). Estourou: devolve a reserva e levanta."""
+    executar_query("publico:expurgar_usos", commit=True)
+    ip_hash = hash_ip(ip)
+    uso = executar_query("publico:registrar_uso", params=(tipo, ip_hash), returning=True)[0]["id"]
+    if executar_query("publico:contar_usos", params=(tipo, ip_hash, janela_s))[0]["n"] > limite:
+        devolver(uso)
+        raise ErroPublico("limite_diario" if tipo == "demo" else "muitas_tentativas", 429)
+    if intervalo_s and executar_query("publico:usos_recentes_fora", params=(tipo, ip_hash, uso, intervalo_s))[0]["n"]:
+        devolver(uso)
+        raise ErroPublico("espere", 429)
+    return uso
+
+
+def devolver(uso: int) -> None:
+    executar_query("publico:devolver_uso", params=(uso,), commit=True)
+
+
+def inscrever(email: str, idioma: str, consentimento: bool, armadilha: str, ip: str) -> None:
+    if armadilha:  # campo escondido que só robô preenche: finge que deu certo e não grava nada
+        return
+    email = email.strip()
+    if not consentimento:
+        raise ErroPublico("sem_consentimento", 422)
+    if len(email) > 254 or not _EMAIL.match(email):
+        raise ErroPublico("email_invalido", 422)
+    _reservar("lista", ip, LISTA_POR_HORA, 3600)
+    executar_query("publico:inscrever", params=(email, idioma, settings.versao_politica), commit=True)
+
+
+def pedacos(texto: str) -> list[str]:
+    """Cada linha não vazia é um texto, como quem despeja vários lembretes de uma vez. No máximo PEDACOS_MAX; o resto
+    vai junto do último, para nada do que a pessoa escreveu sumir."""
+    linhas = [l.strip() for l in texto.splitlines() if l.strip()]
+    if len(linhas) > PEDACOS_MAX:
+        linhas = linhas[: PEDACOS_MAX - 1] + [" ".join(linhas[PEDACOS_MAX - 1:])]
+    return linhas
+
+
+def _hoje_legivel() -> str:
+    hoje = datetime.now(ZoneInfo(settings.timezone_padrao)).date()
+    dias = ["segunda-feira", "terça-feira", "quarta-feira", "quinta-feira", "sexta-feira", "sábado", "domingo"]
+    return f"{hoje.isoformat()} ({dias[hoje.weekday()]})"
+
+
+def _resposta(decisoes: list, textos: list[str], idioma: str) -> list[dict]:
+    """Traduz as decisões para o que o site mostra. Só confia em id que existe na lista de exemplo."""
+    titulos = {t["id"]: t["titulo"] for t in TAREFAS_DEMO[idioma]["tarefas"]}
+    frentes = {t["id"]: t["frente"] for t in TAREFAS_DEMO[idioma]["tarefas"]}
+    saida = []
+    for i, texto in enumerate(textos):
+        d = decisoes[i] if i < len(decisoes) else None
+        if d is None:
+            continue
+        item = {"texto": texto, "prazo": d.prazo or None, "itens": [x[:120] for x in d.itens[:5]]}
+        candidatos = [titulos[c] for c in d.candidatos if c in titulos][:3]
+        if d.confianca == "duvida" and candidatos:
+            item |= {"tipo": "duvida", "candidatos": candidatos}
+        elif d.destino == "existente" and d.tarefa_id in titulos:
+            item |= {"tipo": "existente", "tarefa": titulos[d.tarefa_id], "frente": frentes[d.tarefa_id]}
+        else:
+            item |= {"tipo": "nova", "tarefa": (d.nova_titulo or texto)[:80], "frente": d.nova_frente}
+        saida.append(item)
+    return saida
+
+
+async def demo(texto: str, idioma: str, armadilha: str, ip: str) -> list[dict]:
+    from agents.pauta import agente  # import aqui: o módulo de LLM só carrega quando alguém usa a demo
+
+    if armadilha:
+        raise ErroPublico("invalido", 422)
+    texto = texto.strip()
+    if len(texto) < TEXTO_MIN:
+        raise ErroPublico("texto_curto", 422)
+    if len(texto) > TEXTO_MAX:
+        raise ErroPublico("texto_longo", 422)
+    if orcamento.motivo_bloqueio("pauta"):
+        raise ErroPublico("esgotado_hoje", 429)
+    uso = _reservar("demo", ip, DEMO_POR_DIA, 24 * 3600, DEMO_INTERVALO_S)
+
+    textos = pedacos(texto)
+    exemplo = TAREFAS_DEMO[idioma]
+    prompt = agente.montar_prompt(
+        _hoje_legivel(), exemplo["frentes"], exemplo["tarefas"],
+        [{"id": 100 + i, "texto": t} for i, t in enumerate(textos)],
+    ) + _IDIOMA_DA_SAIDA
+    try:
+        resultado = await agente.organizar_lote(prompt, guardar_texto=False)
+    except orcamento.OrcamentoEsgotado as exc:
+        devolver(uso)
+        raise ErroPublico("esgotado_hoje", 429) from exc
+    except RuntimeError as exc:
+        devolver(uso)  # a falha foi nossa (ou da OpenAI): não conta como uma das 3 tentativas
+        raise ErroPublico("erro_ia", 502) from exc
+    return _resposta(resultado["dado"].decisoes, textos, idioma)

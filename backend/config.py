@@ -19,6 +19,15 @@ class Settings(BaseSettings):
     # Origens que podem chamar a API pelo navegador, separadas por vírgula. Na VPS: a URL do frontend do testador.
     cors_origins: str = "http://localhost:5173,http://localhost:3000"
 
+    # Site público (hubbia.ia.br). MODO_PUBLICO=true monta SÓ as rotas /publico (lista de espera e demo da Pauta) e
+    # nada do escritório: é o backend do deploy/publico, com banco próprio (hubbia_publico). PUBLICO_SEGREDO é a chave
+    # do HMAC que embaralha o IP para o limite de uso; obrigatória nesse modo (sem ela o backend não sobe).
+    modo_publico: bool = False
+    publico_segredo: str = ""
+    # Versão da política de privacidade que quem entra na lista aceita (prova de consentimento, LGPD). Mudou a
+    # política? Mude aqui também.
+    versao_politica: str = "2026-12-30"
+
     # LLM (OpenAI) — modelos trocáveis por .env
     openai_api_key: str = ""
     # gpt-4o-mini/gpt-4o foram deprecados pela OpenAI em 14/10/2026 (substituto indicado: gpt-6-luna; issue #32).

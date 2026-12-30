@@ -236,19 +236,22 @@ async def clarear_a_vista(prompt: str) -> dict:
     return await _chamar(lambda: _get_model(ClarearVista), prompt, "clarear a vista")
 
 
-async def organizar_lote(prompt: str) -> dict:
-    return await _chamar(lambda: _get_model(OrganizacaoLote), prompt, "organizar")
+async def organizar_lote(prompt: str, guardar_texto: bool = True) -> dict:
+    """`guardar_texto=False` na demo do site público: o texto é de um visitante e não fica em lugar nenhum (só custo e
+    tokens vão para tick_execucoes). No hubbia do chefe o texto fica, para depurar (e some em 30 dias, issue #34)."""
+    return await _chamar(lambda: _get_model(OrganizacaoLote), prompt, "organizar", guardar_texto)
 
 
 async def consolidar_contexto(prompt: str) -> dict:
     return await _chamar(lambda: _get_model(ContextoTarefa), prompt, "consolidar o contexto")
 
 
-async def _chamar(criar_modelo, prompt: str, o_que: str) -> dict:
+async def _chamar(criar_modelo, prompt: str, o_que: str, guardar_texto: bool = True) -> dict:
     """Uma chamada, uma tentativa. Falhou -> RuntimeError (o gasto é registrado mesmo assim).
     O modelo é criado DENTRO do try: sem chave da OpenAI (ou com o modelo mal configurado) o erro sai ao criar, e
     fora daqui virava 500 cru e prendia os textos em `lendo` (regressão em test_pauta_organizar)."""
     orcamento.garantir(_ESPECIALIDADE)  # teto do agente e global, antes de criar o modelo (utils/orcamento.py)
+    texto = prompt if guardar_texto else None
     erro = None
     with cronometrar() as t:
         try:
@@ -258,15 +261,15 @@ async def _chamar(criar_modelo, prompt: str, o_que: str) -> dict:
     # registra DEPOIS do `with`: só aí o cronômetro tem o tempo (chamada que demorou e estourou é a que mais interessa)
     if erro is not None:
         registrar_execucao(
-            especialidade=_ESPECIALIDADE, modelo=settings.llm_model_cheap, contexto_prompt=prompt,
+            especialidade=_ESPECIALIDADE, modelo=settings.llm_model_cheap, contexto_prompt=texto,
             erro=f"falha na chamada: {erro}", duracao_ms=t.ms,
         )
         raise erro_de_ia(o_que, erro, "pauta") from erro
 
     if resultado.get("parsing_error"):
         registrar_execucao(
-            especialidade=_ESPECIALIDADE, modelo=settings.llm_model_cheap, contexto_prompt=prompt,
-            erro=f"parsing_error: {resultado['parsing_error']}", duracao_ms=t.ms,
+            especialidade=_ESPECIALIDADE, modelo=settings.llm_model_cheap, contexto_prompt=texto,
+            erro="parsing_error" if not guardar_texto else f"parsing_error: {resultado['parsing_error']}", duracao_ms=t.ms,
         )
         raise saida_fora_do_formato(resultado["parsing_error"], "pauta")
 
@@ -276,6 +279,6 @@ async def _chamar(criar_modelo, prompt: str, o_que: str) -> dict:
     dado = resultado["parsed"]
     registrar_execucao(
         especialidade=_ESPECIALIDADE, modelo=settings.llm_model_cheap, tokens_in=tokens_in, tokens_out=tokens_out,
-        custo_usd=custo, contexto_prompt=prompt, saida_bruta=dado.model_dump_json(), duracao_ms=t.ms,
+        custo_usd=custo, contexto_prompt=texto, saida_bruta=dado.model_dump_json() if guardar_texto else None, duracao_ms=t.ms,
     )
     return {"dado": dado, "modelo": settings.llm_model_cheap, "tokens_in": tokens_in, "tokens_out": tokens_out, "custo_usd": custo}

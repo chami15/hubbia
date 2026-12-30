@@ -46,6 +46,8 @@ _TABELAS = [
     "safra_caixinhas", "safra_compromissos", "safra_cartoes", "safra_objetivos", "safra_config",
     "safra_simulacoes", "safra_retiradas", "safra_relatorios",
     "feedbacks",
+    # Site público (migration 027)
+    "lista_espera", "publico_usos",
 ]
 
 

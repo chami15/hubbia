@@ -12,6 +12,7 @@ export interface Conteudo {
   lang: string
   caminho: string
   outroIdioma: { rotulo: string; caminho: string; nome: string }
+  idiomaAtual: string
   meta: { titulo: string; descricao: string; ogImagem: string; ogAlt: string }
   nav: { equipe: string; teste: string; perguntas: string; menu: string }
   hero: { titulo: string; sub: string; pausar: string; tocar: string }
@@ -30,12 +31,17 @@ export interface Conteudo {
     sub: string
     disponivel: string
     emBreve: string
-    agentes: { nome: string; agente: NomeAgente; papel: string; descricao: string; disponivel: boolean }[]
+    quem: string
+    faz: string
+    agentes: Agente[]
   }
   teste: {
     titulo: string
     sub: string
     escritorio: string
+    jogue: string
+    voceEscreveu: string
+    semFrente: string
     frentes: { nome: string; tarefas: string[] }[]
     rotulo: string
     placeholder: string
@@ -47,37 +53,95 @@ export interface Conteudo {
   como: { titulo: string; passos: { icone: 'contratar' | 'mensagem' | 'aprovar'; titulo: string; texto: string }[] }
   faq: { titulo: string; itens: { pergunta: string; resposta: string }[] }
   final: { titulo: string; sub: string }
-  rodape: { assinatura: string; politica: string }
+  rodape: {
+    assinatura: string
+    politica: string
+    sobre: string
+    produto: string
+    contato: string
+    legal: string
+    email: string
+    direitos: string
+  }
 }
 
-const AGENTES_PT: Conteudo['equipe']['agentes'] = [
+export interface Agente {
+  nome: string
+  agente: NomeAgente
+  papel: string
+  disponivel: boolean
+  /** Uma linha, sempre visível no cartão. */
+  resumo: string
+  /** Personalidade: a mesma do prédio (frontend/src/features/predio/personalidade.ts). */
+  quem: string
+  /** Três coisas concretas que ele faz. */
+  faz: [string, string, string]
+}
+
+const AGENTES_PT: Agente[] = [
   { nome: 'Pauta', agente: 'pauta', papel: 'Tarefas', disponivel: true,
-    descricao: 'Pega o que você jogou nela e separa em tarefas, com prazo e checklist.' },
+    resumo: 'Pega o que você jogou nela e separa em tarefas, com prazo e checklist.',
+    quem: 'Metódica e madrugadora. Vive entre o quadro e as pastas, e quase não sai da sala.',
+    faz: ['Transforma texto solto em tarefa, cada uma na frente certa', 'Acha o prazo no meio do texto e monta o checklist',
+      'Na dúvida, te pergunta em vez de chutar'] },
   { nome: 'Agenda', agente: 'agenda', papel: 'Compromissos', disponivel: false,
-    descricao: 'Marca, remarca e te lembra antes. Só mexe no seu calendário com o seu ok.' },
+    resumo: 'Marca, remarca e te lembra antes.',
+    quem: 'A mais social do prédio. Vive ao telefone e é quem mais anda pelos corredores.',
+    faz: ['Olha o seu Google Agenda e acha um horário livre', 'Marca e remarca compromissos',
+      'Nada entra no seu calendário sem o seu ok'] },
   { nome: 'Cifra', agente: 'cifra', papel: 'Finanças', disponivel: false,
-    descricao: 'Lê seus extratos e mostra para onde o dinheiro está indo.' },
-  { nome: 'Safra', agente: 'safra', papel: 'Planejamento', disponivel: false,
-    descricao: 'Ajuda a montar reserva e metas, e acompanha se está dando certo.' },
+    resumo: 'Lê seus extratos e mostra para onde o dinheiro está indo.',
+    quem: 'Metódico. Levanta pouco da mesa e gosta mesmo é de revisar gastos e arquivar extrato.',
+    faz: ['Lê o extrato do banco e separa os gastos por categoria', 'Mostra o mês em números simples',
+      'Fecha um relatório do mês com o que mudou'] },
+  { nome: 'Safra', agente: 'safra', papel: 'Dinheiro', disponivel: false,
+    resumo: 'Cuida do cartão, da reserva e dos investimentos.',
+    quem: 'Pé no chão. Vive no quadro de metas e faz as contas antes de qualquer compra.',
+    faz: ['Diz se vale mais pagar à vista ou parcelar', 'Monta a reserva primeiro, depois os objetivos',
+      'Simula quanto o dinheiro rende guardado'] },
   { nome: 'Vita', agente: 'vita', papel: 'Saúde', disponivel: false,
-    descricao: 'Acompanha sono, água, treino e alimentação, sem cobrança chata.' },
+    resumo: 'Acompanha sono, água, treino e alimentação, sem cobrança chata.',
+    quem: 'Ativa e madrugadora. Entre um registro e outro, está se alongando ou no bebedouro.',
+    faz: ['Registra sono, água, treino e comida em poucos toques', 'Faz um balanço da sua semana',
+      'Sugere ajustes pequenos, sem sermão'] },
   { nome: 'Norte', agente: 'norte', papel: 'Projetos', disponivel: false,
-    descricao: 'Olha seus projetos no GitHub e sugere o próximo passo.' },
+    resumo: 'Olha seus projetos no GitHub e sugere o próximo passo.',
+    quem: 'Notívago. Divide a noite entre o fliperama e a leitura de pull request.',
+    faz: ['Lê o que mudou nos seus repositórios', 'Sugere o próximo passo de cada projeto',
+      'Te entrega a tarefa pronta para começar'] },
 ]
 
-const AGENTES_EN: Conteudo['equipe']['agentes'] = [
+const AGENTES_EN: Agente[] = [
   { nome: 'Pauta', agente: 'pauta', papel: 'Tasks', disponivel: true,
-    descricao: 'Takes whatever you dump on her and turns it into tasks, with deadlines and checklists.' },
+    resumo: 'Takes whatever you dump on her and turns it into tasks, with deadlines and checklists.',
+    quem: 'Methodical and an early riser. Lives between the board and the folders, and rarely leaves her room.',
+    faz: ['Turns loose text into tasks, each under the right area', 'Spots the deadline in the text and builds the checklist',
+      'When unsure, she asks instead of guessing'] },
   { nome: 'Agenda', agente: 'agenda', papel: 'Schedule', disponivel: false,
-    descricao: 'Books, reschedules and reminds you ahead. Only touches your calendar after you say ok.' },
+    resumo: 'Books, reschedules and reminds you ahead.',
+    quem: 'The most social one in the building. Always on the phone, always in the hallways.',
+    faz: ['Checks your Google Calendar and finds a free slot', 'Books and reschedules appointments',
+      'Nothing goes on your calendar without your ok'] },
   { nome: 'Cifra', agente: 'cifra', papel: 'Spending', disponivel: false,
-    descricao: 'Reads your bank statements and shows where the money is going.' },
-  { nome: 'Safra', agente: 'safra', papel: 'Planning', disponivel: false,
-    descricao: 'Helps you build savings and goals, and keeps track of how it is going.' },
+    resumo: 'Reads your bank statements and shows where the money is going.',
+    quem: 'Methodical. Rarely leaves the desk, and actually enjoys going through expenses.',
+    faz: ['Reads your bank statement and sorts spending by category', 'Shows your month in plain numbers',
+      'Wraps up a monthly report of what changed'] },
+  { nome: 'Safra', agente: 'safra', papel: 'Money', disponivel: false,
+    resumo: 'Looks after your card, your savings and your investments.',
+    quem: 'Down to earth. Lives by the goals board and runs the numbers before any purchase.',
+    faz: ['Tells you if paying upfront or in installments is better', 'Builds your emergency fund first, then your goals',
+      'Shows how much your money grows when saved'] },
   { nome: 'Vita', agente: 'vita', papel: 'Health', disponivel: false,
-    descricao: 'Keeps an eye on sleep, water, workouts and food, without nagging.' },
+    resumo: 'Keeps an eye on sleep, water, workouts and food, without nagging.',
+    quem: 'Active and an early riser. Between check-ins, she is stretching or at the water cooler.',
+    faz: ['Logs sleep, water, workouts and food in a few taps', 'Sums up your week',
+      'Suggests small tweaks, no lectures'] },
   { nome: 'Norte', agente: 'norte', papel: 'Projects', disponivel: false,
-    descricao: 'Looks at your GitHub projects and suggests the next step.' },
+    resumo: 'Looks at your GitHub projects and suggests the next step.',
+    quem: 'A night owl. Splits the night between the arcade machine and reading pull requests.',
+    faz: ['Reads what changed in your repositories', 'Suggests the next step for each project',
+      'Hands you the task ready to start'] },
 ]
 
 export const CONTEUDO: Record<Idioma, Conteudo> = {
@@ -85,6 +149,7 @@ export const CONTEUDO: Record<Idioma, Conteudo> = {
     lang: 'pt-BR',
     caminho: '/',
     outroIdioma: { rotulo: 'EN', caminho: '/en/', nome: 'English' },
+    idiomaAtual: 'PT',
     meta: {
       titulo: 'hubbia | Sua equipe de agentes de IA',
       descricao:
@@ -114,12 +179,17 @@ export const CONTEUDO: Record<Idioma, Conteudo> = {
       sub: 'Cada um tem a sua sala no prédio. Você contrata quem precisar.',
       disponivel: 'Disponível',
       emBreve: 'Em breve',
+      quem: 'Quem é',
+      faz: 'O que faz',
       agentes: AGENTES_PT,
     },
     teste: {
       titulo: 'Teste a Pauta agora',
-      sub: 'Cola um texto bagunçado, do jeito que sairia da sua cabeça. Ela encaixa cada parte no escritório de exemplo.',
+      sub: 'Cola um texto bagunçado, do jeito que sairia da sua cabeça. Ela encaixa cada parte nas tarefas do escritório de exemplo.',
       escritorio: 'Escritório de exemplo',
+      jogue: 'Joga aqui o que estiver na cabeça',
+      voceEscreveu: 'Você escreveu',
+      semFrente: 'a definir',
       frentes: [
         { nome: 'trabalho', tarefas: ['Apresentação para o cliente', 'Fechar o orçamento do mês'] },
         { nome: 'pessoal', tarefas: ['Consertar o carro', 'Organizar a viagem de férias'] },
@@ -155,12 +225,22 @@ export const CONTEUDO: Record<Idioma, Conteudo> = {
       ],
     },
     final: { titulo: 'Seu escritório está quase pronto.', sub: 'Entra na lista e eu te aviso quando a sua sala abrir.' },
-    rodape: { assinatura: 'Feito por Becu, construindo em público.', politica: 'Privacidade' },
+    rodape: {
+      assinatura: 'Feito por Becu, construindo em público.',
+      politica: 'Política de privacidade',
+      sobre: 'Uma equipe de agentes de IA num escritório em pixel art. Em fase de testes.',
+      produto: 'Produto',
+      contato: 'Contato',
+      legal: 'Legal',
+      email: 'tosslabdev@gmail.com',
+      direitos: 'Todos os direitos reservados.',
+    },
   },
   en: {
     lang: 'en',
     caminho: '/en/',
     outroIdioma: { rotulo: 'PT', caminho: '/', nome: 'Português' },
+    idiomaAtual: 'EN',
     meta: {
       titulo: 'hubbia | Your team of AI agents',
       descricao:
@@ -190,12 +270,17 @@ export const CONTEUDO: Record<Idioma, Conteudo> = {
       sub: 'Each one has a room in the building. You hire who you need.',
       disponivel: 'Available',
       emBreve: 'Coming soon',
+      quem: 'Who they are',
+      faz: 'What they do',
       agentes: AGENTES_EN,
     },
     teste: {
       titulo: 'Try Pauta now',
-      sub: 'Paste a messy text, the way it comes out of your head. She files each part into the sample office.',
+      sub: 'Paste a messy text, the way it comes out of your head. She files each part into the tasks of the sample office.',
       escritorio: 'Sample office',
+      jogue: 'Dump whatever is on your mind',
+      voceEscreveu: 'You wrote',
+      semFrente: 'to sort',
       frentes: [
         { nome: 'work', tarefas: ['Client presentation', 'Close the monthly budget'] },
         { nome: 'personal', tarefas: ['Fix the car', 'Plan the vacation trip'] },
@@ -231,7 +316,16 @@ export const CONTEUDO: Record<Idioma, Conteudo> = {
       ],
     },
     final: { titulo: 'Your office is almost ready.', sub: "Join the list and I'll let you know when your room opens." },
-    rodape: { assinatura: 'Made by Becu, building in public.', politica: 'Privacy' },
+    rodape: {
+      assinatura: 'Made by Becu, building in public.',
+      politica: 'Privacy policy',
+      sobre: 'A team of AI agents in a pixel art office. Currently in testing.',
+      produto: 'Product',
+      contato: 'Contact',
+      legal: 'Legal',
+      email: 'tosslabdev@gmail.com',
+      direitos: 'All rights reserved.',
+    },
   },
 }
 

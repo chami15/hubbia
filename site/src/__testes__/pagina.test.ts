@@ -57,3 +57,31 @@ describe('demo', () => {
     expect(paginas.pt).toContain('maxlength="600"')
   })
 })
+
+describe('ajustes do chefe (30/12)', () => {
+  it('mostra PT e EN, com o idioma atual marcado (não só o outro)', () => {
+    expect(paginas.pt).toMatch(/<span aria-current="true" lang="pt-BR">PT<\/span><a href="\/en\/"/)
+    expect(paginas.en).toMatch(/<a href="\/"[^>]*>PT<\/a><span aria-current="true" lang="en">EN<\/span>/)
+  })
+  it('cada agente tem foto, resumo e os dois "dropdowns" fechados', () => {
+    for (const [idioma, html] of Object.entries(paginas)) {
+      const c = CONTEUDO[idioma as 'pt' | 'en']
+      for (const a of c.equipe.agentes) expect(html, a.nome).toContain(`src="/equipe/${a.agente}.png"`)
+      expect((html.match(/<details><summary>/g) ?? []).length).toBe(c.equipe.agentes.length * 2 + c.faq.itens.length)
+      expect(html).not.toMatch(/<details open/)
+    }
+  })
+  it('o teste não tem mais a lista lateral: o escritório de exemplo é o próprio quadro de frentes', () => {
+    expect(paginas.pt).not.toContain('class="escritorio"')
+    expect(paginas.pt).toContain('data-tarefa="Consertar o carro"')
+    expect(paginas.en).toContain('data-frente="personal"')
+  })
+  it('rodapé com contato, links e política', () => {
+    for (const html of Object.values(paginas)) {
+      const rodape = html.slice(html.indexOf('<footer'))
+      expect(rodape).toContain('mailto:tosslabdev@gmail.com')
+      expect(rodape).toContain('https://github.com/chami15/hubbia')
+      expect(rodape).toMatch(/href="\/(privacidade|privacy)"/)
+    }
+  })
+})

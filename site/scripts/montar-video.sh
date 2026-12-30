@@ -9,9 +9,12 @@ QUADROS="${1:?pasta dos quadros}"
 DESTINO="$(cd "$(dirname "$0")/.." && pwd)/public/midia"
 mkdir -p "$DESTINO"
 FILTRO="scale=1280:-2:flags=neighbor"  # sem tarja: o object-fit: cover da página recorta
-ffmpeg -y -loglevel error -framerate 12 -i "$QUADROS/q%04d.png" -vf "$FILTRO" -an \
+# Fade curto no começo e no fim: na emenda do loop os agentes "pulam" de lugar, e escurecer meio segundo disfarça.
+N=$(ls "$QUADROS"/q*.png | wc -l); FIM=$(awk "BEGIN{print $N/12-0.5}")
+FADE="fade=in:st=0:d=0.5,fade=out:st=$FIM:d=0.5"
+ffmpeg -y -loglevel error -framerate 12 -i "$QUADROS/q%04d.png" -vf "$FILTRO,$FADE" -an \
   -c:v libvpx-vp9 -b:v 0 -crf 38 -row-mt 1 -pix_fmt yuv420p "$DESTINO/escritorio.webm"
-ffmpeg -y -loglevel error -framerate 12 -i "$QUADROS/q%04d.png" -vf "$FILTRO" -an \
+ffmpeg -y -loglevel error -framerate 12 -i "$QUADROS/q%04d.png" -vf "$FILTRO,$FADE" -an \
   -c:v libx264 -crf 30 -preset slow -pix_fmt yuv420p -movflags +faststart "$DESTINO/escritorio.mp4"
 ffmpeg -y -loglevel error -i "$QUADROS/q0000.png" -vf "$FILTRO" -c:v libwebp -quality 80 "$DESTINO/escritorio.webp"
 ls -la "$DESTINO"

@@ -18,25 +18,27 @@ const URL_APP = process.env.URL_APP ?? 'http://localhost:5182/'
 const API = process.env.API ?? 'http://localhost:8000'
 const SAIDA = process.argv[2] ?? 'quadros'
 const FPS = 12
-const SEGUNDOS = Number(process.env.SEGUNDOS ?? 14)
+const SEGUNDOS = Number(process.env.SEGUNDOS ?? 23)
 const TOTAL = Math.round(FPS * SEGUNDOS)
-const AQUECIMENTO_MS = 12000 // agentes saem do elevador e chegam às salas antes de começar a gravar
-// Tempo do mundo por segundo de vídeo. Em tempo real quase ninguém anda em 14 s; 2,5x mostra o escritório vivo sem
-// parecer correria.
-const ACELERACAO = 2.5
+// Agentes saem do elevador e chegam às salas antes de gravar. 22 s: com menos, os primeiros 7 s de vídeo saíam parados.
+const AQUECIMENTO_MS = 22000
+// Tempo do mundo por segundo de vídeo. Cada agente troca de atividade a cada 30 a 120 s: em 14 s a 2,5x quase
+// ninguém saía do lugar e o vídeo parecia uma foto. 30 s a 1,5x, com quase todos à toa (é quando circulam entre
+// sala, copa e recepção), dá movimento sem deixar ninguém tonto (pedido do chefe: "meio termo").
+const ACELERACAO = 1.5
 
 const agente = (id, nome, especialidade, cor, mesa, estado) => ({
   id, nome, tipo: id === 1 ? 'chefe' : 'colaborador', especialidade, estado, mesa, avatar_config: { cor, rosto: '' }, ativo: true,
 })
 const AGENTES = [
   agente(1, 'Chefe', 'chefe', '#ffffff', null, 'idle'),
-  agente(2, 'Cifra', 'financeiro', '#16a34a', 1, 'executando'),
+  agente(2, 'Cifra', 'financeiro', '#16a34a', 1, 'idle'),
   agente(3, 'Agenda', 'agenda', '#2563eb', 2, 'idle'),
-  agente(4, 'Vita', 'saude', '#f97316', 3, 'pensando'),
-  agente(5, 'Norte', 'norte', '#0891b2', 4, 'falando'),
+  agente(4, 'Vita', 'saude', '#f97316', 3, 'idle'),
+  agente(5, 'Norte', 'norte', '#0891b2', 4, 'idle'),
   agente(6, 'Motriz', 'infra', '#a855f7', null, 'executando'),
-  agente(7, 'Pauta', 'pauta', '#eab308', 5, 'executando'),
-  agente(8, 'Safra', 'safra', '#84cc16', 6, 'pensando'),
+  agente(7, 'Pauta', 'pauta', '#eab308', 5, 'idle'),
+  agente(8, 'Safra', 'safra', '#84cc16', 6, 'idle'),
 ]
 const MOCK = {
   'GET /agentes': AGENTES,

@@ -102,27 +102,60 @@ interface Item {
   itens: string[]
 }
 
-function cartao(i: Item): string {
-  const cabeca =
-    i.tipo === 'duvida'
-      ? `<span class="res-rotulo res-duvida">${m.duvida}</span><strong>${i.candidatos!.map(escapar).join(' / ')}</strong>
-         <span class="res-dica">${m.duvidaDica}</span>`
-      : `<span class="res-rotulo${i.tipo === 'nova' ? ' res-nova' : ''}">${i.tipo === 'nova' ? m.tarefaNova : m.foiPara}</span>
-         <strong>${escapar(i.tarefa ?? '')}</strong>${i.frente ? `<span class="frente">${escapar(i.frente)}</span>` : ''}`
+function detalhes(i: Item, voceEscreveu: string): string {
   const prazo = i.prazo ? `<p class="res-prazo">${icone('relogio', 'icone pequeno')} ${m.prazo}: ${formatarPrazo(i.prazo, idioma)}</p>` : ''
   const passos = i.itens.length
     ? `<ul class="res-passos" aria-label="${m.passos}">${i.itens.map((p) => `<li>${icone('check', 'icone pequeno')} ${escapar(p)}</li>`).join('')}</ul>`
     : ''
-  return `<li class="res"><p class="res-texto">${escapar(i.texto)}</p><div class="res-destino">${cabeca}</div>${prazo}${passos}</li>`
+  return `<div class="res"><p class="res-texto"><span>${escapar(voceEscreveu)}:</span> ${escapar(i.texto)}</p>${prazo}${passos}</div>`
+}
+
+/** Põe cada resultado no quadro: na tarefa para onde foi, como tarefa nova na frente dela, ou como pergunta. */
+function mostrarNoQuadro(itens: Item[], quadro: HTMLElement, duvidas: HTMLElement) {
+  // limpa a rodada anterior: o quadro volta a ser só o escritório de exemplo
+  quadro.querySelectorAll('.res, .tarefa-nova, .frente-extra').forEach((n) => n.remove())
+  quadro.querySelectorAll('.tocada').forEach((n) => n.classList.remove('tocada'))
+  duvidas.innerHTML = ''
+  const voce = quadro.dataset.voceEscreveu ?? ''
+  const coluna = (frente: string | null | undefined): HTMLElement => {
+    const nome = frente ?? quadro.dataset.semFrente ?? ''
+    const achada = quadro.querySelector<HTMLElement>(`.frente-coluna[data-frente="${CSS.escape(nome)}"]`)
+    if (achada) return achada
+    const nova = document.createElement('div')
+    nova.className = 'frente-coluna frente-extra'
+    nova.dataset.frente = nome
+    nova.innerHTML = `<p class="frente-nome">${escapar(nome)}</p><ul></ul>`
+    quadro.append(nova)
+    return nova
+  }
+  for (const i of itens) {
+    if (i.tipo === 'duvida') {
+      duvidas.insertAdjacentHTML('beforeend', `<div class="pergunta">
+        <p><strong>${m.duvida}</strong> ${i.candidatos!.map((c) => `<span class="opcao">${escapar(c)}</span>`).join('')}</p>
+        <p class="res-dica">${m.duvidaDica}</p>${detalhes(i, voce)}</div>`)
+      continue
+    }
+    const alvo = i.tipo === 'existente' ? quadro.querySelector<HTMLElement>(`.tarefa[data-tarefa="${CSS.escape(i.tarefa ?? '')}"]`) : null
+    if (alvo) {
+      alvo.classList.add('tocada')
+      alvo.insertAdjacentHTML('beforeend', detalhes(i, voce))
+    } else {
+      const li = document.createElement('li')
+      li.className = 'tarefa tarefa-nova tocada'
+      li.innerHTML = `<span class="tarefa-titulo">${escapar(i.tarefa ?? '')}</span><span class="selo-nova">${m.tarefaNova}</span>${detalhes(i, voce)}`
+      coluna(i.frente).querySelector('ul')!.append(li)
+    }
+  }
 }
 
 function iniciarDemo() {
   const form = document.querySelector<HTMLFormElement>('form[data-demo]')
-  if (!form) return
+  const quadro = document.querySelector<HTMLElement>('.quadro')
+  const duvidas = document.querySelector<HTMLElement>('.demo-duvidas')
+  if (!form || !quadro || !duvidas) return
   const area = form.querySelector<HTMLTextAreaElement>('textarea')!
   const contador = form.querySelector<HTMLElement>('.demo-contador')!
   const retorno = form.querySelector<HTMLElement>('.demo-retorno')!
-  const resultado = form.querySelector<HTMLElement>('.demo-resultado')!
   const botao = form.querySelector<HTMLButtonElement>('button[type=submit]')!
   const atualizar = () => {
     const n = area.value.trim().length
@@ -148,10 +181,13 @@ function iniciarDemo() {
     const r = await postar('/demo', { texto: area.value, idioma, site })
     botao.disabled = false
     form.classList.remove('pensando')
-    if (!r.ok) return mostrarErro(retorno, r.codigo)
+    if (!r.ok) return mostrarErro(retorno, r.codigo) // erro: o texto fica, para a pessoa ajustar e tentar de novo
     retorno.textContent = ''
-    resultado.innerHTML = (r.dados.resultado as Item[]).map(cartao).join('')
-    resultado.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'nearest' })
+    // Como no app: o que foi entregue à Pauta sai da caixa e aparece onde ela guardou.
+    area.value = ''
+    atualizar()
+    mostrarNoQuadro(r.dados.resultado as Item[], quadro, duvidas)
+    quadro.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'nearest' })
   })
 }
 

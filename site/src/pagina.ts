@@ -33,6 +33,13 @@ function formulario(c: Conteudo, id: string): string {
 }
 
 function cabecalho(c: Conteudo): string {
+  // Os dois idiomas à vista, o atual marcado. Antes era um botão só com o OUTRO idioma ("EN" na página em português),
+  // que se lia como "você está em EN" (o chefe estranhou em 30/12).
+  const idiomas = [['PT', '/', 'pt-BR', 'Português'], ['EN', '/en/', 'en', 'English']]
+    .map(([rotulo, caminho, lang, nome]) => rotulo === c.idiomaAtual
+      ? `<span aria-current="true" lang="${lang}">${rotulo}</span>`
+      : `<a href="${caminho}" hreflang="${lang}" lang="${lang}" aria-label="${nome}">${rotulo}</a>`)
+    .join('')
   return `
 <header class="topo">
   <a class="marca" href="${c.caminho}">${LOGO}<span>hubbia</span></a>
@@ -40,8 +47,7 @@ function cabecalho(c: Conteudo): string {
     <a href="#equipe">${e(c.nav.equipe)}</a>
     <a href="#teste">${e(c.nav.teste)}</a>
     <a href="#perguntas">${e(c.nav.perguntas)}</a>
-    <a class="idioma" href="${c.outroIdioma.caminho}" hreflang="${c.outroIdioma.caminho === '/' ? 'pt-BR' : 'en'}"
-       lang="${c.outroIdioma.caminho === '/' ? 'pt-BR' : 'en'}" aria-label="${e(c.outroIdioma.nome)}">${c.outroIdioma.rotulo}</a>
+    <span class="idiomas">${idiomas}</span>
   </nav>
 </header>`
 }
@@ -65,52 +71,71 @@ function hero(c: Conteudo): string {
 }
 
 function equipe(c: Conteudo): string {
+  // Foto de currículo: o busto em pixel art do próprio agente (site/scripts/gerar-retratos.mjs, o mesmo do app).
+  // "Quem é" e "O que faz" ficam fechados (details): o cartão mostra só nome, papel e uma linha.
   const cartoes = c.equipe.agentes
     .map((a) => `
     <li class="agente agente-${a.agente}${a.disponivel ? ' agente-livre' : ''}">
-      <span class="agente-icone">${icone(ICONE_DO_AGENTE[a.agente])}</span>
-      <div>
-        <h3>${e(a.nome)} <span class="agente-papel">${e(a.papel)}</span></h3>
-        <p>${e(a.descricao)}</p>
+      <div class="agente-topo">
+        <img class="agente-foto" src="/equipe/${a.agente}.png" width="96" height="96" alt="${e(a.nome)}" loading="lazy" />
+        <div class="agente-nome">
+          <h3>${e(a.nome)}</h3>
+          <span class="agente-papel">${icone(ICONE_DO_AGENTE[a.agente], 'icone pequeno')} ${e(a.papel)}</span>
+          <span class="selo${a.disponivel ? ' selo-livre' : ''}">${e(a.disponivel ? c.equipe.disponivel : c.equipe.emBreve)}</span>
+        </div>
       </div>
-      <span class="selo${a.disponivel ? ' selo-livre' : ''}">${e(a.disponivel ? c.equipe.disponivel : c.equipe.emBreve)}</span>
+      <p class="agente-resumo">${e(a.resumo)}</p>
+      <details><summary>${e(c.equipe.quem)}</summary><p>${e(a.quem)}</p></details>
+      <details><summary>${e(c.equipe.faz)}</summary><ul>${a.faz.map((f) => `<li>${icone('check', 'icone pequeno')} ${e(f)}</li>`).join('')}</ul></details>
     </li>`)
     .join('')
   return `
 <section class="secao" id="equipe">
-  <h2>${e(c.equipe.titulo)}</h2>
-  <p class="secao-sub">${e(c.equipe.sub)}</p>
-  <ul class="equipe">${cartoes}</ul>
+  <div class="miolo">
+    <h2>${e(c.equipe.titulo)}</h2>
+    <p class="secao-sub">${e(c.equipe.sub)}</p>
+    <ul class="equipe">${cartoes}</ul>
+  </div>
 </section>`
 }
 
 function teste(c: Conteudo): string {
+  // Parece o painel da Pauta no app (chapa escura, borda em degraus, amarelo da Pauta): quem testa aqui reconhece a
+  // tela quando entrar. O quadro de frentes É o escritório de exemplo (antes era uma lista solta ao lado, que o chefe
+  // achou confusa); o resultado aparece dentro dele, na tarefa para onde cada pedaço foi.
   const frentes = c.teste.frentes
-    .map((f) => `<li><span class="frente">${e(f.nome)}</span><ul>${f.tarefas.map((t) => `<li>${e(t)}</li>`).join('')}</ul></li>`)
+    .map((f) => `
+      <div class="frente-coluna" data-frente="${e(f.nome)}">
+        <p class="frente-nome">${e(f.nome)}</p>
+        <ul>${f.tarefas.map((t) => `<li class="tarefa" data-tarefa="${e(t)}"><span class="tarefa-titulo">${e(t)}</span></li>`).join('')}</ul>
+      </div>`)
     .join('')
   return `
 <section class="secao secao-teste" id="teste">
-  <h2>${e(c.teste.titulo)}</h2>
-  <p class="secao-sub">${e(c.teste.sub)}</p>
-  <div class="teste">
-    <aside class="escritorio">
-      <h3>${icone('tarefas', 'icone pequeno')} ${e(c.teste.escritorio)}</h3>
-      <ul>${frentes}</ul>
-    </aside>
-    <form class="demo" data-demo novalidate>
-      <label for="demo-texto">${e(c.teste.rotulo)}</label>
-      <textarea id="demo-texto" name="texto" rows="5" maxlength="600" placeholder="${e(c.teste.placeholder)}"
-                data-exemplo="${e(c.teste.exemplo)}"></textarea>
-      <div class="armadilha" aria-hidden="true"><label>Site <input name="site" tabindex="-1" autocomplete="off" /></label></div>
-      <div class="demo-acoes">
-        <button type="button" class="botao-texto" data-usar-exemplo>${icone('varinha', 'icone pequeno')} ${e(c.teste.usarExemplo)}</button>
-        <span class="demo-contador" aria-live="polite">0/600</span>
-        <button type="submit" class="botao">${e(c.teste.botao)} ${icone('seta')}</button>
+  <div class="miolo">
+    <h2>${e(c.teste.titulo)}</h2>
+    <p class="secao-sub">${e(c.teste.sub)}</p>
+    <div class="painel-pauta"><div class="painel-miolo">
+      <div class="painel-cabeca">
+        <img src="/equipe/pauta.png" width="40" height="40" alt="" />
+        <div><strong>Pauta</strong><span>${e(c.teste.escritorio)}</span></div>
       </div>
-      <p class="demo-nota">${icone('relogio', 'icone pequeno')} ${e(c.teste.nota)}</p>
-      <p class="demo-retorno" role="status" aria-live="polite"></p>
-      <ol class="demo-resultado" aria-live="polite"></ol>
-    </form>
+      <form class="demo" data-demo novalidate>
+        <label for="demo-texto">${e(c.teste.jogue)}</label>
+        <textarea id="demo-texto" name="texto" rows="4" maxlength="600" placeholder="${e(c.teste.placeholder)}"
+                  data-exemplo="${e(c.teste.exemplo)}"></textarea>
+        <div class="armadilha" aria-hidden="true"><label>Site <input name="site" tabindex="-1" autocomplete="off" /></label></div>
+        <div class="demo-acoes">
+          <button type="button" class="botao-texto" data-usar-exemplo>${icone('varinha', 'icone pequeno')} ${e(c.teste.usarExemplo)}</button>
+          <span class="demo-contador" aria-live="polite">0/600</span>
+          <button type="submit" class="botao-pixel">${e(c.teste.botao)} ${icone('seta', 'icone pequeno')}</button>
+        </div>
+        <p class="demo-nota">${icone('relogio', 'icone pequeno')} ${e(c.teste.nota)}</p>
+        <p class="demo-retorno" role="status" aria-live="polite"></p>
+      </form>
+      <div class="demo-duvidas" aria-live="polite"></div>
+      <div class="quadro" data-sem-frente="${e(c.teste.semFrente)}" data-voce-escreveu="${e(c.teste.voceEscreveu)}">${frentes}</div>
+    </div></div>
   </div>
 </section>`
 }
@@ -118,44 +143,70 @@ function teste(c: Conteudo): string {
 function como(c: Conteudo): string {
   return `
 <section class="secao" id="como">
-  <h2>${e(c.como.titulo)}</h2>
-  <ol class="passos">${c.como.passos
-    .map((p, i) => `<li><span class="passo-icone">${icone(p.icone)}</span><span class="passo-num">${i + 1}</span>
-      <h3>${e(p.titulo)}</h3><p>${e(p.texto)}</p></li>`)
-    .join('')}</ol>
+  <div class="miolo">
+    <h2>${e(c.como.titulo)}</h2>
+    <ol class="passos">${c.como.passos
+      .map((p, i) => `<li><span class="passo-icone">${icone(p.icone)}</span><span class="passo-num">${i + 1}</span>
+        <h3>${e(p.titulo)}</h3><p>${e(p.texto)}</p></li>`)
+      .join('')}</ol>
+  </div>
 </section>`
 }
 
 function faq(c: Conteudo): string {
   return `
 <section class="secao" id="perguntas">
-  <h2>${e(c.faq.titulo)}</h2>
-  <div class="faq">${c.faq.itens
-    .map((i) => `<details><summary>${e(i.pergunta)}</summary><p>${e(i.resposta)}</p></details>`)
-    .join('')}</div>
+  <div class="miolo">
+    <h2>${e(c.faq.titulo)}</h2>
+    <div class="faq">${c.faq.itens
+      .map((i) => `<details><summary>${e(i.pergunta)}</summary><p>${e(i.resposta)}</p></details>`)
+      .join('')}</div>
+  </div>
 </section>`
 }
 
 function final(c: Conteudo): string {
   return `
 <section class="final">
-  <h2>${e(c.final.titulo)}</h2>
-  <p>${e(c.final.sub)}</p>
-  ${formulario(c, 'final')}
+  <div class="miolo">
+    <h2>${e(c.final.titulo)}</h2>
+    <p>${e(c.final.sub)}</p>
+    ${formulario(c, 'final')}
+  </div>
 </section>`
 }
 
 function rodape(c: Conteudo): string {
+  const r = c.rodape
   return `
 <footer class="rodape">
-  <a class="marca" href="${c.caminho}">${LOGO}<span>hubbia</span></a>
-  <p>${e(c.rodape.assinatura)}</p>
-  <nav>
-    <a href="${LINKS.x}" rel="noopener">X</a>
-    <a href="${LINKS.github}" rel="noopener">GitHub</a>
-    <a href="${c.form.caminhoPolitica}">${e(c.rodape.politica)}</a>
-    <a href="${c.outroIdioma.caminho}">${e(c.outroIdioma.nome)}</a>
-  </nav>
+  <div class="miolo rodape-grade">
+    <div class="rodape-marca">
+      <a class="marca" href="${c.caminho}">${LOGO}<span>hubbia</span></a>
+      <p>${e(r.sobre)}</p>
+    </div>
+    <nav aria-label="${e(r.produto)}">
+      <h3>${e(r.produto)}</h3>
+      <a href="#equipe">${e(c.nav.equipe)}</a>
+      <a href="#teste">${e(c.nav.teste)}</a>
+      <a href="#perguntas">${e(c.nav.perguntas)}</a>
+    </nav>
+    <nav aria-label="${e(r.contato)}">
+      <h3>${e(r.contato)}</h3>
+      <a href="mailto:${r.email}">${icone('mensagem', 'icone pequeno')} ${r.email}</a>
+      <a href="${LINKS.x}" rel="noopener">X (@aizenllm)</a>
+      <a href="${LINKS.github}" rel="noopener">GitHub</a>
+    </nav>
+    <nav aria-label="${e(r.legal)}">
+      <h3>${e(r.legal)}</h3>
+      <a href="${c.form.caminhoPolitica}">${e(r.politica)}</a>
+      <a href="${c.outroIdioma.caminho}">${e(c.outroIdioma.nome)}</a>
+    </nav>
+  </div>
+  <div class="miolo rodape-base">
+    <span>© ${new Date().getFullYear()} hubbia. ${e(r.direitos)}</span>
+    <span>${e(r.assinatura)}</span>
+  </div>
 </footer>`
 }
 

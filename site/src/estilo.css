@@ -134,7 +134,10 @@ a { color: inherit; }
 .agente h3 { font-size: 22px; }
 .agente-papel { font-size: 14px; font-weight: 500; color: var(--tinta-2); display: inline-flex; gap: 6px; align-items: center; }
 .agente-papel .icone { color: var(--cor-forte, var(--cor)); }
-.agente-resumo { margin-top: 14px; color: var(--tinta); font-size: 16px; }
+.agente-resumo { margin-top: 14px; color: var(--tinta); font-size: 16px; line-height: 1.55; }
+/* Cartões fechados todos da mesma altura: o resumo reserva duas linhas (os textos são escritos para caber nelas).
+   Não esticamos a linha da grade: abrir um dropdown cresceria os vizinhos com um buraco em branco. */
+@media (min-width: 600px) { .agente-resumo { min-height: 3.1em; } }
 .agente details { border-top: 1px solid var(--linha); margin-top: 12px; }
 .agente details + details { margin-top: 0; }
 .agente summary { cursor: pointer; list-style: none; padding: 11px 0 9px; font-weight: 500; font-size: 15px; display: flex; justify-content: space-between; }

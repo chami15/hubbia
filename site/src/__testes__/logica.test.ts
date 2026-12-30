@@ -36,11 +36,18 @@ describe('mensagens de erro', () => {
 
 describe('deveTocarVideo', () => {
   const base = { reduzMovimento: false, economizaDados: false, largura: 1280 }
-  it('toca em tela grande sem restrição', () => expect(deveTocarVideo(base)).toBe(true))
-  it('não toca com reduzir movimento, economia de dados ou celular', () => {
-    expect(deveTocarVideo({ ...base, reduzMovimento: true })).toBe(false)
-    expect(deveTocarVideo({ ...base, economizaDados: true })).toBe(false)
-    expect(deveTocarVideo({ ...base, largura: 390 })).toBe(false)
+  it('toca sozinho em tela grande sem restrição', () => expect(deveTocarVideo(base)).toBe('tocar'))
+  it('nem carrega com economia de dados ou no celular', () => {
+    expect(deveTocarVideo({ ...base, economizaDados: true })).toBe('nao')
+    expect(deveTocarVideo({ ...base, largura: 390 })).toBe('nao')
+  })
+})
+
+describe('regressão: vídeo nunca aparecia com "reduzir movimento" ligado', () => {
+  // No Windows, "Efeitos de animação" desligado (comum, para deixar o PC leve) liga o reduzir movimento: o chefe via
+  // o topo parado e sem botão. Quem pediu menos movimento não recebe vídeo tocando sozinho, mas pode dar play.
+  it('oferece o play em vez de esconder', () => {
+    expect(deveTocarVideo({ reduzMovimento: true, economizaDados: false, largura: 1440 })).toBe('oferecer')
   })
 })
 

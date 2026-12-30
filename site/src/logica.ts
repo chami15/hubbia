@@ -39,10 +39,14 @@ export interface Ambiente {
   economizaDados: boolean
   largura: number
 }
-/** Vídeo de fundo só onde ele não atrapalha: tela grande, sem "reduzir movimento" e sem economia de dados. No resto
- *  fica a imagem parada (que é também o que carrega primeiro em todo lugar). */
-export function deveTocarVideo(a: Ambiente): boolean {
-  return !a.reduzMovimento && !a.economizaDados && a.largura >= 768
+/**
+ * Vídeo de fundo. 'nao': celular ou economia de dados, nem baixa (fica a imagem). 'oferecer': "reduzir movimento" ligado,
+ * não toca sozinho mas o botão de play aparece (antes sumia tudo, e no Windows essa opção liga só por desligar as
+ * animações do sistema). 'tocar': toca sozinho, com botão de pausa.
+ */
+export function deveTocarVideo(a: Ambiente): 'tocar' | 'oferecer' | 'nao' {
+  if (a.economizaDados || a.largura < 768) return 'nao'
+  return a.reduzMovimento ? 'oferecer' : 'tocar'
 }
 
 /** "2027-01-08" -> "8 de jan." / "Jan 8". Data inválida volta como veio. */

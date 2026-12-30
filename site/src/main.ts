@@ -31,13 +31,16 @@ function iniciarVideo() {
   const botao = document.querySelector<HTMLButtonElement>('.hero-pausa')
   if (!video || !botao) return
   const conexao = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection
-  const pode = deveTocarVideo({
+  const modo = deveTocarVideo({
     reduzMovimento: matchMedia('(prefers-reduced-motion: reduce)').matches,
     economizaDados: !!conexao?.saveData,
     largura: innerWidth,
   })
-  if (!pode) return
+  if (modo === 'nao') return
+  let carregado = false
   const carregar = () => {
+    if (carregado) return
+    carregado = true
     for (const [tipo, chave] of [['video/webm', 'webm'], ['video/mp4', 'mp4']] as const) {
       const fonte = document.createElement('source')
       fonte.type = tipo
@@ -46,18 +49,25 @@ function iniciarVideo() {
     }
     video.addEventListener('playing', () => video.classList.add('tocando'), { once: true })
     video.load()
-    video.play().catch(() => {}) // navegador que barra autoplay: fica a imagem, sem erro na tela
-    botao.hidden = false
   }
-  if (document.readyState === 'complete') carregar()
-  else addEventListener('load', carregar, { once: true })
+  const marcar = (pausado: boolean) => {
+    botao.classList.toggle('pausado', pausado)
+    botao.setAttribute('aria-label', pausado ? botao.dataset.tocar! : botao.dataset.pausar!)
+  }
+  botao.hidden = false
+  if (modo === 'tocar') {
+    const comecar = () => { carregar(); video.play().catch(() => marcar(true)) } // autoplay barrado: vira botão de play
+    if (document.readyState === 'complete') comecar()
+    else addEventListener('load', comecar, { once: true })
+  } else {
+    marcar(true) // reduzir movimento: só baixa o vídeo se a pessoa pedir
+  }
 
   botao.addEventListener('click', () => {
     const pausar = !video.paused
     if (pausar) video.pause()
-    else video.play().catch(() => {})
-    botao.classList.toggle('pausado', pausar)
-    botao.setAttribute('aria-label', pausar ? botao.dataset.tocar! : botao.dataset.pausar!)
+    else { carregar(); video.play().catch(() => {}) }
+    marcar(pausar)
   })
 }
 

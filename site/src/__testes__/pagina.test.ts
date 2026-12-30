@@ -85,3 +85,17 @@ describe('ajustes do chefe (30/12)', () => {
     }
   })
 })
+
+describe('regressão: cartões da equipe com alturas diferentes', () => {
+  // Resumo de uma linha (Agenda, Safra) deixava o cartão mais baixo que os vizinhos. Os resumos têm o mesmo fôlego
+  // e o CSS reserva duas linhas: nenhum pode ser curto demais nem passar de duas linhas no cartão.
+  it('todo resumo tem entre 60 e 95 caracteres', () => {
+    for (const idioma of ['pt', 'en'] as const)
+      for (const a of CONTEUDO[idioma].equipe.agentes)
+        expect(a.resumo.length, `${idioma} ${a.nome}: ${a.resumo}`).toBeGreaterThanOrEqual(60)
+  })
+  it('nenhum resumo passa de 95 caracteres', () => {
+    for (const idioma of ['pt', 'en'] as const)
+      for (const a of CONTEUDO[idioma].equipe.agentes) expect(a.resumo.length, `${idioma} ${a.nome}`).toBeLessThanOrEqual(95)
+  })
+})

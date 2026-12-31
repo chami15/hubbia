@@ -261,19 +261,22 @@ especificamente.
 
 ### Pauta (secretário pessoal)
 
-Desenho completo: `docs/pauta-desenho.md` ("Tela cheia"). Padrão: **forms + cards**, nunca chat. Ocupa a **tela toda**
-(largura `tela`), com molduras em pixel art (`features/pauta/pixel.tsx`): cantos em degraus, borda chapada de 2 px, sombra
-dura, ícones 8x8.
+Desenho completo: `docs/pauta-desenho.md` ("Menu de jogo"). Padrão: **forms + cards**, nunca chat. É uma **janela
+emoldurada** quase do tamanho da tela (largura `janela`), com o escritório escurecido e andando atrás, e
+peças em pixel art (`features/pauta/pixel.tsx`): cantos em degraus, borda chapada de 2 px, sombra dura, ícones 8x8.
 
-- **Duas metades:** lista à esquerda, o que está aberto à direita. Abaixo de 820 px, uma por vez (container query em
-  `pauta.css`). Nada de níveis com "voltar" dentro de "voltar".
-- **Caixa de despejar** sempre no topo, com um botão principal ("organizar", Ctrl+Enter). "deixar para depois" só guarda.
-- **Resultado do organizar** logo abaixo da caixa: o que nasceu e onde, o que foi juntado e "virar tarefa" (desfaz a junção).
+- **Uma página por vez, uma rolagem só:** início › área › tarefa. O "voltar" diz para onde vai; Esc volta uma página e, no
+  início, fecha. Voltar não perde o que estava escrito na caixa nem o ponto da lista.
+- **Início:** a caixa (já com foco) e, embaixo, as áreas como objetos na prateleira. Até **12 áreas**, 6 por prateleira
+  (4 no celular). Um post-it diz quantas estão abertas.
+- **Teclado:** Enter guarda sem IA, Ctrl/Cmd+Enter organiza tudo o que está guardado, Shift+Enter pula linha. No celular o
+  Enter pula linha e "guardar" é um botão.
+- **Resultado do organizar** no lugar da caixa ("escrever mais" traz de volta): o que nasceu e onde, o que foi juntado e "virar tarefa" (desfaz a junção).
 - **Pergunta da vez** em post-it: opções, "juntar em…" e "não é tarefa". Uma por vez.
-- **Lista única por data** (Atrasadas, Hoje, Próximos 7 dias, Mais para frente, Sem data), filtro por área, busca a partir
-  de 6 tarefas. O quadradinho conclui, sempre com "desfazer". Terminadas num grupo fechado no fim.
+- **Listas por data** (Atrasadas, Hoje, Próximos 7 dias, Mais para frente, Sem data): a da área, "ver todas" e a das que
+  têm pressa. Busca a partir de 6 tarefas. O quadradinho conclui, sempre com "desfazer". Terminadas num grupo fechado no fim.
 - **A tarefa:** título, área e prazo editáveis ali mesmo; "por onde eu começo?" (post-it); passos; notas.
-- **O que importa agora?:** abrir mostra a última resposta; só o botão gasta.
+- **O que importa agora?:** os óculos no canto. O balão com o nome fica aberto até o primeiro clique. Abrir mostra a última resposta; só o botão gasta.
 - RNF01/RNF07: só "organizar", "por onde eu começo?", "resumir notas" e "me diga/olhar de novo" chamam LLM, todos com
   "…ando". Custo nunca aparece (RNF02).
 

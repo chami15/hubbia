@@ -16,12 +16,6 @@ export function degraus(s: number): string {
   return `polygon(0 ${d}px, ${s}px ${d}px, ${s}px ${s}px, ${d}px ${s}px, ${d}px 0, calc(100% - ${d}px) 0, calc(100% - ${d}px) ${s}px, calc(100% - ${s}px) ${s}px, calc(100% - ${s}px) ${d}px, 100% ${d}px, 100% calc(100% - ${d}px), calc(100% - ${s}px) calc(100% - ${d}px), calc(100% - ${s}px) calc(100% - ${s}px), calc(100% - ${d}px) calc(100% - ${s}px), calc(100% - ${d}px) 100%, ${d}px 100%, ${d}px calc(100% - ${s}px), ${s}px calc(100% - ${s}px), ${s}px calc(100% - ${d}px), 0 calc(100% - ${d}px))`
 }
 
-/** O ícone de cada frente; frente nova (criada depois) usa o post-it. */
-export function iconeDaFrente(nome: string): 'trabalho' | 'faculdade' | 'pessoal' | 'postit' {
-  const n = nome.toLowerCase() // renomear "trabalho" para "Trabalho" não pode trocar o ícone
-  return n === 'trabalho' || n === 'faculdade' || n === 'pessoal' ? n : 'postit'
-}
-
 export const COR_PRAZO = { vencido: 'var(--danger)', perto: 'var(--pauta)', normal: 'var(--ink-dim)' } as const
 
 export const CAMPO: CSSProperties = {

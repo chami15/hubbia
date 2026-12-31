@@ -64,6 +64,23 @@ class TestCriar:
         assert r.status_code == 409 and "trabalho" in r.json()["detail"]
         assert len(_nomes(pauta)) == 3
 
+    def test_no_maximo_doze_e_apagar_uma_libera_a_vaga(self, client, pauta):
+        for i in range(pauta.FRENTES_MAX - 3):
+            assert client.post("/pauta/frentes", json={"nome": f"área {i}"}).status_code == 200
+        r = client.post("/pauta/frentes", json={"nome": "a mais"})
+        assert r.status_code == 409 and "12" in r.json()["detail"]
+        assert len(_nomes(pauta)) == 12
+        assert client.delete(f"/pauta/frentes/{_id('área 0')}").status_code == 204
+        assert client.post("/pauta/frentes", json={"nome": "a mais"}).status_code == 200
+
+    def test_quem_ja_passou_do_limite_nao_perde_nada(self, client, pauta):
+        # banco de antes do limite: as áreas a mais continuam lá e dá para renomear; só não nasce outra
+        for i in range(12):
+            executar_query("frentes:inserir", returning=True, params=(f"área {i}",))
+        assert len(_nomes(pauta)) == 15
+        assert client.patch(f"/pauta/frentes/{_id('área 11')}", json={"nome": "outra"}).status_code == 200
+        assert client.post("/pauta/frentes", json={"nome": "nova"}).status_code == 409
+
     def test_nome_de_frente_apagada_pode_ser_usado_de_novo(self, pauta):
         pauta.apagar_frente(_id("faculdade"))
         nova = pauta.criar_frente("faculdade")

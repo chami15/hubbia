@@ -30,7 +30,7 @@ types/   espelha os schemas do backend (um contrato só, importado por quem prec
 ## Painéis de agente
 
 - Um por vez, abre **dentro** da área do prédio (`position: absolute`, backdrop `zIndex` 55, painel 60), então a barra do topo nunca some.
-  Largura vem do tipo de conteúdo: `estreito` (chat/menu/card) `largo` (dashboard/formulário) ou `tela` (uso diário com lista + detalhe: hoje só a Pauta; moldura própria, Esc fecha primeiro o detalhe), em `LARGURA_POR_AGENTE` de `PainelDoAgente.tsx`.
+  Largura vem do tipo de conteúdo: `estreito` (chat/menu/card) `largo` (dashboard/formulário) ou `janela` (uso diário: hoje só a Pauta; menu de jogo emoldurado em `JanelaDoAgente.tsx`, sobe e desce animado, Esc volta uma página antes de fechar), em `LARGURA_POR_AGENTE` de `PainelDoAgente.tsx`.
 - Cada painel é `lazy` (chunk próprio) com `Suspense` só em volta do conteúdo; a moldura (`PainelAgente`) aparece na hora.
 - Padrão de interação por agente já decidido em `docs/frontend-design.md`: Cifra dashboard, Agenda chat, Vita menu de forms, Norte um card por vez. Não vire chat.
 - RNF que mais mordem: **RNF01** nada dispara LLM sozinho (só botão/envio deliberado); **RNF02** nunca mostrar modelo/tokens/custo; **RNF07** ação com LLM mostra "processando".

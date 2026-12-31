@@ -1,6 +1,5 @@
-// Todas as tarefas numa lista só, separadas por data, com filtro por área e busca. O quadradinho da linha conclui (e dá
-// para desfazer); clicar no resto abre. Feitas e deixadas de lado moram num grupo fechado no fim: o antigo "ocultar"
-// deixou de ser necessário, porque elas já nascem fora da vista.
+// Uma página de tarefas separadas por data: as de uma área, todas, ou só as que têm pressa. O quadradinho da linha conclui
+// (e dá para desfazer); clicar no resto abre. Feitas e deixadas de lado moram num grupo fechado no fim.
 import { useState } from 'react'
 import { mensagemDeErro } from '../../api/client'
 import { useApagarExemplos, useCriarTarefa } from '../../hooks/usePauta'
@@ -8,59 +7,49 @@ import type { Frente, TarefaDaLista } from '../../types/pauta'
 import type { Avisar, MudarStatus } from './PainelPauta'
 import { agrupar, filtrar, nomeDaFrente, prazoEmPalavras } from './logica'
 import { Botao, Marcar, Rotulo } from './pixel'
+import { ObjetoDaArea } from './objetos'
 import { CAMPO, COR_PRAZO } from './estilos'
 
 const BUSCA_A_PARTIR_DE = 6
 
-export function ListaTarefas({ tarefas, carregando, erro, frentes, abertaId, aoAbrir, aoVerAgora, aoEditarAreas, mudarStatus, avisar }: {
+export function ListaTarefas({ tarefas, carregando, erro, frentes, frenteId, soUrgentes, aoAbrir, mudarStatus, avisar }: {
   tarefas: TarefaDaLista[] | undefined
   carregando: boolean
   erro: unknown
   frentes: Frente[]
-  abertaId: number | null
+  /** A área da página. Sem ela, todas. */
+  frenteId?: number
+  soUrgentes?: boolean
   aoAbrir: (id: number) => void
-  aoVerAgora: () => void
-  aoEditarAreas: () => void
   mudarStatus: MudarStatus
   avisar: Avisar
 }) {
-  const [frenteId, setFrenteId] = useState<number | null>(null)
   const [busca, setBusca] = useState('')
   const apagar = useApagarExemplos() // aqui e não no cabeçalho dos exemplos: ele some junto, e o aviso com ele
   if (carregando) return <Rotulo>carregando…</Rotulo>
   if (erro || !tarefas) return <div style={{ color: 'var(--danger)', fontSize: 14 }}>{mensagemDeErro(erro)}</div>
 
-  // área apagada com o filtro nela: volta para todas, em vez de uma lista vazia sem explicação
-  const area = frentes.some((f) => f.id === frenteId) ? frenteId : null
-  const abertas = (frente: number | null) => tarefas.filter((t) => t.status === 'aberta' && !t.exemplo && (frente === null || t.frente_id === frente)).length
-  const { grupos, exemplos, terminadas } = agrupar(filtrar(tarefas, area, busca), new Date())
-  const linha = (t: TarefaDaLista) => (
-    <Linha key={t.id} t={t} aberta={t.id === abertaId} mostrarArea={area === null} aoAbrir={() => aoAbrir(t.id)} mudarStatus={mudarStatus} />
-  )
+  const area = frentes.find((f) => f.id === frenteId)
+  const daPagina = filtrar(tarefas, area?.id ?? null, '')
+  const { grupos: todos, exemplos, terminadas } = agrupar(filtrar(daPagina, null, busca), new Date())
+  const grupos = soUrgentes ? todos.filter((g) => g.chave === 'atrasadas' || g.chave === 'hoje') : todos
+  const linha = (t: TarefaDaLista) => <Linha key={t.id} t={t} mostrarArea={!area} aoAbrir={() => aoAbrir(t.id)} mudarStatus={mudarStatus} />
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-      <div className="pauta-filtros">
-        {/* sem tarefa nenhuma, uma fileira de zeros só atrapalha */}
-        {tarefas.some((t) => !t.exemplo) && <Filtro ativo={area === null} onClick={() => setFrenteId(null)}>Tudo {abertas(null)}</Filtro>}
-        {tarefas.some((t) => !t.exemplo) && frentes.map((f) => (
-          <Filtro key={f.id} ativo={area === f.id} onClick={() => setFrenteId(f.id)}>{nomeDaFrente(f.nome)} {abertas(f.id)}</Filtro>
-        ))}
-        <Filtro onClick={aoEditarAreas}>editar áreas</Filtro>
-      </div>
+      <h2 className="pauta-h2">
+        {area && <ObjetoDaArea area={area} tamanho={48} />}
+        {area ? nomeDaFrente(area.nome) : soUrgentes ? 'Atrasadas e de hoje' : 'Todas as tarefas'}
+      </h2>
 
-      <div className="pauta-so-estreita">
-        <Botao onClick={aoVerAgora}>o que importa agora?</Botao>
-      </div>
-
-      {tarefas.length >= BUSCA_A_PARTIR_DE && (
+      {!soUrgentes && daPagina.length >= BUSCA_A_PARTIR_DE && (
         <input aria-label="buscar tarefa" type="search" value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Buscar…" style={CAMPO} />
       )}
 
       <div data-tutorial="lista" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
         {grupos.length === 0 && (
           <div style={{ fontSize: 15, color: 'var(--ink-dim)', padding: '8px 0' }}>
-            {busca ? 'Nenhuma tarefa com esse nome.' : 'Nada por aqui. Escreva na caixa acima.'}
+            {busca ? 'Nenhuma tarefa com esse nome.' : soUrgentes ? 'Nada atrasado nem para hoje.' : 'Nada por aqui ainda.'}
           </div>
         )}
         {grupos.map((g) => (
@@ -69,7 +58,7 @@ export function ListaTarefas({ tarefas, carregando, erro, frentes, abertaId, aoA
             <div style={{ marginTop: 4 }}>{g.tarefas.map(linha)}</div>
           </section>
         ))}
-        {exemplos.length > 0 && (
+        {!soUrgentes && exemplos.length > 0 && (
           <section>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
               <Rotulo>Exemplos</Rotulo>
@@ -83,8 +72,8 @@ export function ListaTarefas({ tarefas, carregando, erro, frentes, abertaId, aoA
         )}
       </div>
 
-      <NovaTarefa frentes={frentes} area={area} avisar={avisar} aoCriar={aoAbrir} />
-      {terminadas.length > 0 && (
+      {!soUrgentes && <NovaTarefa frentes={frentes} area={area?.id ?? null} avisar={avisar} aoCriar={aoAbrir} />}
+      {!soUrgentes && terminadas.length > 0 && (
         <details open={Boolean(busca) || undefined}>
           <summary className="pauta-resumo">Concluídas e deixadas de lado ({terminadas.length})</summary>
           {terminadas.map(linha)}
@@ -94,11 +83,7 @@ export function ListaTarefas({ tarefas, carregando, erro, frentes, abertaId, aoA
   )
 }
 
-function Filtro({ ativo, onClick, children }: { ativo?: boolean; onClick: () => void; children: React.ReactNode }) {
-  return <button type="button" className="pauta-filtro" aria-pressed={ativo} onClick={onClick}>{children}</button>
-}
-
-function Linha({ t, aberta, mostrarArea, aoAbrir, mudarStatus }: { t: TarefaDaLista; aberta: boolean; mostrarArea: boolean; aoAbrir: () => void; mudarStatus: MudarStatus }) {
+function Linha({ t, mostrarArea, aoAbrir, mudarStatus }: { t: TarefaDaLista; mostrarArea: boolean; aoAbrir: () => void; mudarStatus: MudarStatus }) {
   const feita = t.status === 'feita'
   const prazo = t.status === 'aberta' && !t.exemplo ? prazoEmPalavras(t.prazo, new Date()) : null
   const detalhes = [
@@ -107,9 +92,9 @@ function Linha({ t, aberta, mostrarArea, aoAbrir, mudarStatus }: { t: TarefaDaLi
     t.status === 'arquivada' && 'deixada de lado',
   ].filter(Boolean)
   return (
-    <div className="pauta-linha" data-aberta={aberta || undefined}>
+    <div className="pauta-linha">
       <Marcar feito={feita} rotulo={feita ? `reabrir ${t.titulo}` : `concluir ${t.titulo}`} onChange={() => mudarStatus(t, t.status === 'aberta' ? 'feita' : 'aberta')} />
-      <button type="button" onClick={aoAbrir} aria-current={aberta || undefined} className="pauta-linha-abrir">
+      <button type="button" onClick={aoAbrir} className="pauta-linha-abrir">
         <span style={{ flex: 1, minWidth: 0 }}>
           <span style={{ display: 'block', textDecoration: feita ? 'line-through' : undefined, color: t.status === 'aberta' ? undefined : 'var(--ink-dim)' }}>{t.titulo}</span>
           {detalhes.length > 0 && <span style={{ display: 'block', fontSize: 13, color: 'var(--ink-dim)' }}>{detalhes.join(' · ')}</span>}
@@ -120,7 +105,7 @@ function Linha({ t, aberta, mostrarArea, aoAbrir, mudarStatus }: { t: TarefaDaLi
   )
 }
 
-/** Criar uma tarefa à mão, sem IA. Discreto: a caixa de cima é o caminho principal. */
+/** Criar uma tarefa à mão, sem IA. Discreto: a caixa do início é o caminho principal. */
 function NovaTarefa({ frentes, area, avisar, aoCriar }: { frentes: Frente[]; area: number | null; avisar: Avisar; aoCriar: (id: number) => void }) {
   const [aberto, setAberto] = useState(false)
   const [titulo, setTitulo] = useState('')

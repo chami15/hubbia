@@ -11,6 +11,7 @@ import { idLigado, mostrarControlesDoTick, type Ligados } from '../predio/ativos
 import { vagaDoPredio } from '../predio/contrataSe'
 import { useLigados } from '../../hooks/useLigados'
 import { PainelDoAgente } from '../agentes/PainelDoAgente'
+import { DURACAO_DA_SAIDA, useSaida } from '../agentes/useSaida'
 import { PainelMensagens } from '../agentes/PainelMensagens'
 import { PainelConfiguracoes } from './PainelConfiguracoes'
 import { IconeAvancarTick, IconeConfiguracoes, IconeFeedback, IconeMensagens, IconePredio, IconeSalaDeMaquinas } from './icones'
@@ -302,6 +303,7 @@ export function Escritorio() {
   }
 
   // o passo da sala avança quando o painel da Pauta abre; fechar o painel no meio volta para a sala
+  const agenteNaTela = useSaida(painel?.tipo === 'agente' ? painel.id : null, DURACAO_DA_SAIDA)
   const pautaAberta = painel?.tipo === 'agente' && painel.id === 'pauta'
   useEffect(() => setTutorial((e) => aoMudarPainel(e, pautaAberta)), [pautaAberta])
   // fazer o que o passo pede avança sozinho (guardar, organizar, abrir frente, abrir feedback); o último conclui
@@ -472,7 +474,7 @@ export function Escritorio() {
 
         {atalho === 'vita' && idLigado('vita', ligados) && <BolhaVita ancora={ancoraDoAtalho} area={areaRef} aoFechar={fecharAtalho} />}
 
-        {painel?.tipo === 'agente' && agentePorId(painel.id) && idLigado(painel.id, ligados) && <PainelDoAgente agenteId={painel.id} aoFechar={() => setPainel(null)} />}
+        {agenteNaTela.valor && agentePorId(agenteNaTela.valor) && idLigado(agenteNaTela.valor, ligados) && <PainelDoAgente agenteId={agenteNaTela.valor} saindo={agenteNaTela.saindo} aoFechar={() => setPainel(null)} />}
         {painel?.tipo === 'mensagens' && <PainelMensagens aoFechar={() => setPainel(null)} />}
         {painel?.tipo === 'configuracoes' && (
           <PainelConfiguracoes aoFechar={() => setPainel(null)} dryRunAtivo={dryRunAtivo} aoAlternarDryRun={aoAlternarDryRun} ultimoResultado={ultimoResultado} modoProduto={ligados !== null}

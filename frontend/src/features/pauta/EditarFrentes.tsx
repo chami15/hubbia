@@ -1,17 +1,18 @@
 // Editar as frentes (produto de teste: cada pessoa tem as suas). Lista com nome editável, subir/descer e apagar com
-// confirmação, e um campo de frente nova no fim. Nada aqui gasta LLM: a Pauta passa a ver as frentes novas na próxima
+// confirmação, e um campo de frente nova no topo (é para lá que o "novo" da prateleira leva, já com foco). Nada aqui gasta LLM: a Pauta passa a ver as frentes novas na próxima
 // rodada, porque o prompt dela sai das frentes ativas do backend.
 // Setas em vez de arrastar: com três a cinco frentes é um clique a menos de erro, funciona no teclado e no celular.
 import { useState } from 'react'
 import { mensagemDeErro } from '../../api/client'
 import { useApagarFrente, useCriarFrente, useRenomearFrente, useReordenarFrentes } from '../../hooks/usePauta'
 import type { Frente } from '../../types/pauta'
-import { FRENTE_NOME_MAX, motivoParaNaoApagar, moverFrente, nomeDaFrente, problemaNoNomeDaFrente } from './logica'
-import { Botao, Caixa, Icone, Rotulo } from './pixel'
-import { CAMPO, iconeDaFrente } from './estilos'
+import { FRENTE_NOME_MAX, FRENTES_MAX, motivoParaNaoApagar, moverFrente, nomeDaFrente, problemaNoNomeDaFrente } from './logica'
+import { Botao, Caixa } from './pixel'
+import { CAMPO } from './estilos'
+import { ObjetoDaArea } from './objetos'
 import type { Avisar } from './PainelPauta'
 
-export function EditarFrentes({ frentes, avisar, aoFechar }: { frentes: Frente[]; avisar: Avisar; aoFechar: () => void }) {
+export function EditarFrentes({ frentes, avisar, comecarNova }: { frentes: Frente[]; avisar: Avisar; comecarNova?: boolean }) {
   const reordenar = useReordenarFrentes()
   const ids = frentes.map((f) => f.id)
 
@@ -22,10 +23,12 @@ export function EditarFrentes({ frentes, avisar, aoFechar }: { frentes: Frente[]
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-        <Rotulo>Suas áreas</Rotulo>
-        <Botao pequeno onClick={aoFechar} titulo="fechar">pronto</Botao>
-      </div>
+      <h2 className="pauta-h2">Suas áreas</h2>
+      {frentes.length < FRENTES_MAX ? (
+        <NovaFrente frentes={frentes} avisar={avisar} focar={comecarNova} />
+      ) : (
+        <p style={{ margin: 0, fontSize: 14, color: 'var(--ink-dim)' }}>Dá para ter até {FRENTES_MAX} áreas. Apague uma que não usa mais para criar outra.</p>
+      )}
       {frentes.map((f, i) => (
         <LinhaFrente
           key={f.id}
@@ -38,7 +41,6 @@ export function EditarFrentes({ frentes, avisar, aoFechar }: { frentes: Frente[]
           avisar={avisar}
         />
       ))}
-      <NovaFrente frentes={frentes} avisar={avisar} />
     </div>
   )
 }
@@ -94,7 +96,7 @@ function LinhaFrente({ frente, frentes, primeira, ultima, movendo, aoMover, avis
 
   return (
     <Caixa cor="var(--deck-line)" style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-      <Icone nome={iconeDaFrente(frente.nome)} escala={2} />
+      <ObjetoDaArea area={frente} tamanho={32} />
       <input
         aria-label={`nome da área ${frente.nome}`}
         value={nome}
@@ -128,7 +130,7 @@ function LinhaFrente({ frente, frentes, primeira, ultima, movendo, aoMover, avis
   )
 }
 
-function NovaFrente({ frentes, avisar }: { frentes: Frente[]; avisar: Avisar }) {
+function NovaFrente({ frentes, avisar, focar }: { frentes: Frente[]; avisar: Avisar; focar?: boolean }) {
   const [nome, setNome] = useState('')
   const criar = useCriarFrente()
   function salvar() {
@@ -151,6 +153,7 @@ function NovaFrente({ frentes, avisar }: { frentes: Frente[]; avisar: Avisar }) 
       style={{ display: 'flex', gap: 8 }}
     >
       <input
+        autoFocus={focar}
         aria-label="nome da área nova"
         placeholder="Nova área (ex.: casa, saúde, igreja)"
         value={nome}

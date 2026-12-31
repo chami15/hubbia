@@ -7,6 +7,7 @@ import { CHAVE_DESPEJAR, useClarear, useResolverItemRevisao, useRevisao } from '
 import type { ItemRevisao } from '../../types/pauta'
 import type { Avisar, MudarStatus } from './PainelPauta'
 import { nomeDaFrente } from './logica'
+import { Objeto } from './objetos'
 import { Botao, Caixa, Icone, Rotulo, type NomeIcone } from './pixel'
 
 const GRUPOS: { chave: 'foco' | 'pode_esperar' | 'talvez_nem_valha'; titulo: string; icone: NomeIcone; cor: string }[] = [
@@ -31,7 +32,7 @@ export function Agora({ avisar, mudarStatus, aoAbrirTarefa, temTarefas }: { avis
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 10, alignItems: 'flex-start' }}>
-        <h2 style={{ margin: 0, fontSize: 22 }}>O que importa agora?</h2>
+        <h2 className="pauta-h2"><Objeto nome="oculos" tamanho={56} /> O que importa agora?</h2>
         {vazia && <div style={{ fontSize: 15, color: 'var(--ink-dim)' }}>{temTarefas ? 'Eu olho tudo e digo por onde começar.' : 'Assim que você tiver tarefas, eu digo por onde começar.'}</div>}
         {temTarefas && (vazia || !revisao?.atual) && (
           <Botao cheio desligado={clarear.isPending || organizando}

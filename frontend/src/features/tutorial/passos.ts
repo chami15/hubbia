@@ -28,7 +28,7 @@ export const PASSOS: readonly Passo[] = [
   { id: 'despejo', acao: 'organizou', alvo: { tipo: 'elemento', chave: 'despejo' }, dentroDoPainel: true,
     texto: 'Escreva tudo o que está na cabeça, do seu jeito, e aperte organizar. Cada assunto vira uma tarefa.' },
   { id: 'lista', acao: 'abriu-tarefa', alvo: { tipo: 'elemento', chave: 'lista' }, dentroDoPainel: true,
-    texto: 'Aqui estão as tarefas. Clique numa para abrir. Terminou uma? Marque o quadradinho dela na lista.' },
+    texto: 'Suas tarefas moram aqui. Clique para abrir. Terminou uma? Marque o quadradinho dela na lista.' },
   { id: 'feedback', acao: 'abriu-feedback', alvo: { tipo: 'elemento', chave: 'feedback' }, dentroDoPainel: false,
     texto: 'Achou um bug ou teve uma ideia? Me conta por aqui.' },
 ]

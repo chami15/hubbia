@@ -1,32 +1,44 @@
-// A caixa de despejar: a pessoa escreve do jeito que vier e aperta UM botão. Ele guarda o texto (sem IA) e já organiza.
-// Antes eram dois passos ("guardar" e depois "organizar agora") e o segundo passava batido. "deixar para depois" continua, para
-// quem quer ir anotando e organizar tudo de uma vez.
-// Depois de organizar, a Pauta CONTA o que fez, com o caminho de cada tarefa: sem isso parecia que o texto tinha sumido.
-import { useState } from 'react'
+// A caixa de despejar, a primeira coisa que se vê: abriu, já dá para escrever. Enter guarda (sem IA) e limpa a caixa, para
+// ir anotando uma coisa atrás da outra; Ctrl+Enter ou o botão organiza tudo o que está guardado, junto com o da caixa.
+// Depois de organizar, a Pauta CONTA o que fez no lugar da caixa, com o caminho de cada tarefa: sem isso parecia que o
+// texto tinha sumido. "escrever mais" traz a caixa de volta.
+import { useEffect, useRef, useState } from 'react'
 import { mensagemDeErro } from '../../api/client'
 import { useContagemTextos, useDespejar, useDispensarPergunta, useFalhas, usePergunta, useRegistrarTexto, useResponder, useSepararTexto, useTentarDeNovo } from '../../hooks/usePauta'
 import type { Destino, ResumoRodada, Tarefa, TarefaDaLista } from '../../types/pauta'
 import { avisarTutorial } from '../tutorial/acoes'
 import { nomeDaFrente, resumoDaRodada } from './logica'
+import { acaoDoEnter, rotuloOrganizar } from './navegacao'
 import type { Avisar } from './PainelPauta'
 import { Botao, Caixa, Icone } from './pixel'
-import { CAMPO, COR, PAPEL, TINTA_PAPEL, degraus } from './estilos'
+import { PAPEL, TINTA_PAPEL, degraus } from './estilos'
 
-export function Despejo({ avisar, aoAbrirTarefa, tarefas }: { avisar: Avisar; aoAbrirTarefa: (id: number) => void; tarefas: TarefaDaLista[] }) {
+/** Mouse ou touchpad: tem teclado de verdade. No celular, focar sozinho abriria o teclado por cima da tela toda. */
+const TEM_TECLADO = window.matchMedia('(pointer: fine)').matches
+
+export function Despejo({ visivel, avisar, aoAbrirTarefa, tarefas }: { visivel: boolean; avisar: Avisar; aoAbrirTarefa: (id: number) => void; tarefas: TarefaDaLista[] }) {
   const [texto, setTexto] = useState('')
   const [resultado, setResultado] = useState<ResumoRodada | null>(null)
   const { data: contagem } = useContagemTextos()
   const registrar = useRegistrarTexto()
   const despejar = useDespejar()
   const tentar = useTentarDeNovo()
+  const caixa = useRef<HTMLTextAreaElement>(null)
+  const guardando = useRef<Promise<unknown>>(Promise.resolve())
   const guardados = contagem?.novas ?? 0
   const temTexto = Boolean(texto.trim())
   const ocupada = despejar.isPending || tentar.isPending
 
-  function organizar() {
+  useEffect(() => {
+    // preventScroll: a janela ainda está subindo quando a caixa ganha o foco, e o navegador tentaria "ajudar" rolando
+    if (visivel && !resultado && TEM_TECLADO) caixa.current?.focus({ preventScroll: true })
+  }, [visivel, resultado])
+
+  async function organizar() {
     if (ocupada || (!temTexto && !guardados)) return
     setResultado(null)
-    despejar.mutate({ texto, aoGuardar: () => setTexto('') }, {
+    await guardando.current // Enter e logo depois Ctrl+Enter: espera o primeiro chegar ao banco para ir junto
+    despejar.mutate({ texto, aoGuardar: () => setTexto((agora) => (agora === texto ? '' : agora)) }, {
       onSuccess: setResultado,
       onError: (e) => avisar(mensagemDeErro(e), true),
       // onSettled, não onSuccess: sem chave da OpenAI ou com o orçamento esgotado o tutorial não pode ficar preso
@@ -34,49 +46,59 @@ export function Despejo({ avisar, aoAbrirTarefa, tarefas }: { avisar: Avisar; ao
     })
   }
 
-  function soGuardar() {
-    registrar.mutate({ texto }, {
-      onSuccess: () => {
-        setTexto('')
-        avisar('Guardado. Organize quando quiser.')
-      },
-      onError: (e) => avisar(mensagemDeErro(e), true),
+  function guardar() {
+    if (!temTexto || ocupada) return
+    // esvazia na hora, sem esperar o servidor: quem está anotando já começou a próxima. Falhou, o texto volta.
+    setTexto('')
+    guardando.current = registrar.mutateAsync({ texto }).catch((e: unknown) => {
+      setTexto((agora) => (agora ? `${texto}\n${agora}` : texto))
+      avisar(mensagemDeErro(e), true)
     })
   }
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-      {/* data-tutorial: âncora estável do tutorial de primeira visita (features/tutorial), independente do layout */}
-      <div data-tutorial="despejo" style={{ background: COR, clipPath: degraus(2), padding: 2 }}>
-        <div style={{ background: 'var(--deck-2)', clipPath: degraus(2), padding: 10, display: 'flex', flexDirection: 'column', gap: 8 }}>
+    // data-tutorial: âncora estável do tutorial de primeira visita (features/tutorial); inclui o botão, que o texto cita
+    <div className="pauta-despejo" data-tutorial={resultado ? undefined : 'despejo'}>
+      {!resultado && (
+        <div>
+          <h1 className="pauta-h1">O que está na sua cabeça?</h1>
           <textarea
+            ref={caixa}
+            className="pauta-caixa"
             aria-label="o que está na sua cabeça?"
             value={texto}
             onChange={(e) => setTexto(e.target.value)}
             onKeyDown={(e) => {
-              if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) organizar()
+              const acao = acaoDoEnter({ key: e.key, ctrlKey: e.ctrlKey, metaKey: e.metaKey, shiftKey: e.shiftKey, isComposing: e.nativeEvent.isComposing }, TEM_TECLADO)
+              if (!acao) return
+              e.preventDefault()
+              if (acao === 'organizar') void organizar()
+              else guardar()
             }}
-            disabled={ocupada}
-            placeholder="O que está na sua cabeça? Escreva tudo junto, do seu jeito."
-            rows={texto.length > 120 || texto.includes('\n') ? 6 : 3}
+            // readOnly e não disabled: desligado, o campo perdia o foco e a pessoa tinha que clicar de novo
+            readOnly={ocupada}
+            placeholder="Cola ou escreve tudo junto, do seu jeito."
             maxLength={20000}
-            style={{ ...CAMPO, resize: 'vertical', lineHeight: 1.4, fontSize: 16 }}
           />
-          <div style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center', gap: 10, minHeight: 34 }}>
-            {!temTexto && guardados > 0 && !ocupada && (
-              <span style={{ flex: 1, fontSize: 13, color: 'var(--ink-dim)' }}>{guardados === 1 ? '1 texto esperando' : `${guardados} textos esperando`} você organizar</span>
-            )}
-            {temTexto && !ocupada && (
-              <Botao cor="var(--ink-dim)" onClick={soGuardar} desligado={registrar.isPending} titulo="Guarda como está, para organizar depois">deixar para depois</Botao>
-            )}
-            <Botao cheio onClick={organizar} desligado={ocupada || (!temTexto && !guardados)} titulo="Ctrl+Enter também organiza">
-              {ocupada ? 'organizando…' : 'organizar'}
-            </Botao>
-          </div>
         </div>
-      </div>
-
+      )}
       <div aria-live="polite">{resultado && <Resultado r={resultado} tarefas={tarefas} avisar={avisar} aoAbrir={aoAbrirTarefa} aoFechar={() => setResultado(null)} />}</div>
+      <div className="pauta-pe">
+        <span aria-live="polite">
+          {guardados > 0 ? (
+            <><span style={{ color: 'var(--good)' }}>{guardados === 1 ? '1 guardado' : `${guardados} guardados`}</span>, esperando você organizar</>
+          ) : !resultado && TEM_TECLADO && (
+            <><b>Enter</b> guarda · <b>Ctrl+Enter</b> organiza</>
+          )}
+        </span>
+        {resultado && <Botao onClick={() => setResultado(null)}>escrever mais</Botao>}
+        {!TEM_TECLADO && temTexto && !resultado && !ocupada && <Botao cor="var(--ink-dim)" onClick={guardar} titulo="Guarda como está, para organizar depois">guardar</Botao>}
+        {(!resultado || guardados > 0) && (
+          <Botao cheio onClick={() => void organizar()} desligado={ocupada || (!temTexto && !guardados)}>
+            {ocupada ? 'organizando…' : rotuloOrganizar(guardados, temTexto)}
+          </Botao>
+        )}
+      </div>
       <PerguntaDaVez avisar={avisar} aoAbrirTarefa={aoAbrirTarefa} tarefas={tarefas} />
       {(contagem?.falhas ?? 0) > 0 && <Falhas ocupado={ocupada} aoTentar={(id) => tentar.mutate(id, { onSuccess: setResultado, onError: (e) => avisar(mensagemDeErro(e), true) })} />}
     </div>

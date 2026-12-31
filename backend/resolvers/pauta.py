@@ -68,6 +68,9 @@ def frente_ativa(frente_id: int) -> bool:
 # Editar frentes (produto de teste, docs/produto-comercial.md). Tudo em transação com as ativas travadas: as regras
 # "nome único" e "pelo menos uma ativa" são checadas e gravadas juntas.
 _FRENTE_NOME_MAX = 40
+# Todos os nomes vão no prompt a cada organizada: área demais custa e faz a IA errar o lugar. E a prateleira da tela
+# mostra duas fileiras sem rolar. Só barra criar: quem já tinha mais não perde nada. Espelhado em pauta/logica.ts.
+FRENTES_MAX = 12
 
 
 def _nome_de_frente(nome: str | None, ativas: list[dict], ignorar_id: int | None = None) -> str:
@@ -95,7 +98,10 @@ def _ativa_travada(ativas: list[dict], frente_id: int) -> dict:
 def criar_frente(nome: str) -> dict:
     """Entra no fim da lista. Sem LLM: a Pauta passa a ver a frente nova na próxima rodada (o prompt lê as ativas)."""
     with em_transacao() as q:
-        nome = _nome_de_frente(nome, q("frentes:listar_ativas_para_editar"))
+        ativas = q("frentes:listar_ativas_para_editar")
+        nome = _nome_de_frente(nome, ativas)
+        if len(ativas) >= FRENTES_MAX:
+            raise ConflitoDeEstado(f"Dá para ter até {FRENTES_MAX} áreas. Apague uma que não usa mais para criar outra.")
         return q("frentes:inserir", (nome,))[0]
 
 

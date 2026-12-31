@@ -113,36 +113,6 @@ export function Rotulo({ children, cor = 'var(--ink-dim)' }: { children: ReactNo
 // ------------------------------------------------------------------------------------------------ ícones 8x8
 // '#' = cor do ícone, 'o' = contorno escuro, '+' = brilho. Desenhados à mão, um por linha, para dar para ler o desenho.
 const ICONES = {
-  trabalho: [
-    '..oooo..',
-    '..o..o..',
-    'oooooooo',
-    'o######o',
-    'o##++##o',
-    'o######o',
-    'o######o',
-    'oooooooo',
-  ],
-  faculdade: [
-    '...oo...',
-    '.oo##oo.',
-    'o######o',
-    '.oo##oo.',
-    '..o##o.o',
-    '..o##o.o',
-    '..oooo.o',
-    '.......o',
-  ],
-  pessoal: [
-    '...oo...',
-    '..o##o..',
-    '.o####o.',
-    'o######o',
-    '.o#oo#o.',
-    '.o#oo#o.',
-    '.o#oo#o.',
-    '.oooooo.',
-  ],
   postit: [
     'oooooooo',
     'o######o',

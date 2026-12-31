@@ -298,7 +298,7 @@ Tudo é sugestão: cada item tem "aceitar" ou "descartar". Juntar duas tarefas s
 
 ## P6 — Painel (e por que não dropdown nem tela nova)
 
-> **Superado em 2026-12-30:** a Pauta agora ocupa a tela toda, com lista e tarefa lado a lado. Ver "Tela cheia" abaixo.
+> **Superado em 2026-12-30:** a Pauta agora ocupa a tela toda, com lista e tarefa lado a lado. Em 2026-12-31 virou um menu de jogo. Ver "Menu de jogo" abaixo.
 > O texto a seguir fica como registro da decisão anterior.
 
 **Navegação em níveis dentro do próprio painel**, com um "voltar" e o caminho no topo (`Trabalho › Avaliar a API`):
@@ -331,6 +331,24 @@ organiza. Segue a receita do `AGENTS.md` do prédio.
 - Achados no teste do painel no navegador, cada um com regressão: sem chave da OpenAI os textos ficavam presos em
   `lendo` e a rota dava 500 (modelo criado fora do `try`; e um tratador único de `OpenAIError` no `main.py` para
   todos os agentes); a tela não recarregava depois de uma ação que falhou (`onSettled`).
+
+## Menu de jogo (2026-12-31): a tela de hoje
+
+Pedido do chefe, com esboço clicável aprovado antes: a tela cheia de duas metades incomodava (duas barras de rolagem, nada de
+animação, cara de sistema). Agora é uma janela emoldurada que sobe por cima do escritório escurecido, e uma coisa leva a outra.
+
+- **Moldura** em `features/agentes/JanelaDoAgente.tsx`; a saída animada em `useSaida.ts`, no escritório, porque há vários
+  jeitos de fechar. **Navegação** (trilha, Enter, prateleira, dica dos óculos) em `features/pauta/navegacao.ts`, pura e testada.
+- **O início fica montado** e só se esconde quando outra página abre: desmontar apagava o que a pessoa estava escrevendo.
+- **Enter guarda, Ctrl+Enter organiza.** Guardar não chama a IA. A caixa esvazia na hora e, se o servidor falhar, o texto
+  volta. Uma organizada lê até 10 textos (`pauta_lote_max_textos`); o resto continua contado no botão.
+- **Máximo de 12 áreas** (`resolvers/pauta.py::FRENTES_MAX`, 409). Não havia limite: todos os nomes vão no prompt, então área
+  demais custa e faz a IA errar o lugar. Só barra criar; quem já tinha mais não perde nada.
+- **"O que importa agora?" virou os óculos da Pauta.** Lâmpada e sol foram descartados: pareciam "tema claro", a mesma
+  confusão do "clarear a vista".
+- **Área é objeto, não quadrado:** maleta, capelo, casa; as criadas pela pessoa são pastas, com a cor saindo do id.
+
+O que a seção abaixo diz sobre conteúdo (resultado, dúvidas, notas, exemplos, backend) continua valendo; o layout, não.
 
 ## Tela cheia (2026-12-30): o que o teste de uso mudou
 

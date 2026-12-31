@@ -61,6 +61,15 @@ export function agrupar<T extends NaLista>(tarefas: T[], hoje: Date): { grupos: 
   }
 }
 
+/** "1 atrasada e 2 para hoje", o atalho embaixo da prateleira. `null` quando não há nada com pressa. */
+export function resumoUrgente(tarefas: NaLista[], hoje: Date): string | null {
+  const { grupos } = agrupar(tarefas, hoje)
+  const quantas = (c: ChaveGrupo) => grupos.find((g) => g.chave === c)?.tarefas.length ?? 0
+  const atrasadas = quantas('atrasadas')
+  const deHoje = quantas('hoje')
+  return [atrasadas && vezes(atrasadas, 'atrasada', 'atrasadas'), deHoje && `${deHoje} para hoje`].filter(Boolean).join(' e ') || null
+}
+
 /** Área escolhida (null = todas) e busca pelo título, sem ligar para acento nem maiúscula. */
 export function filtrar<T extends NaLista>(tarefas: T[], frenteId: number | null, busca: string): T[] {
   const alvo = normalizarNome(busca)
@@ -98,6 +107,7 @@ export function resumoDaRodada(r: { perguntas: number; duplicados: number; falha
 // volta recusado e dá a frase na hora. A comparação é a mesma do backend (`normalizar`): sem maiúscula, acento ou
 // pontuação, porque é assim que o nome que o LLM devolve é casado com a frente.
 export const FRENTE_NOME_MAX = 40
+export const FRENTES_MAX = 12
 
 export function normalizarNome(nome: string): string {
   return nome

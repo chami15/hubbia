@@ -31,26 +31,29 @@ const PainelPauta = lazy(() => import('../pauta/PainelPauta').then((m) => ({ def
 const PainelSafra = lazy(() => import('../safra/PainelSafra').then((m) => ({ default: m.PainelSafra })))
 
 // A largura sai do TIPO de conteúdo, não do gosto: conversa/menu/card
-// cabem numa faixa estreita; dashboard e formulário tabular não; lista + detalhe de uso diário pede a tela inteira.
+// cabem numa faixa estreita; dashboard e formulário tabular não; ferramenta de uso diário vira uma janela quase do tamanho da tela.
 const LARGURA_POR_AGENTE: Record<string, LarguraPainel> = {
   agenda: 'estreito',
   cifra: 'largo',
   vita: 'largo',
   norte: 'largo',
-  pauta: 'tela',
+  pauta: 'janela',
   safra: 'largo',
 }
 
 interface Props {
   agenteId: string
+  /** Já foi fechado: só continua aqui o tempo da animação de saída. */
+  saindo?: boolean
   aoFechar: () => void
 }
 
-export function PainelDoAgente({ agenteId, aoFechar }: Props) {
+export function PainelDoAgente({ agenteId, saindo, aoFechar }: Props) {
   const agente = AGENTES.find((a) => a.id === agenteId)
   const { data: doBackend } = useAgentes()
 
-  if (!agente) return null
+  const largura = LARGURA_POR_AGENTE[agenteId] ?? 'estreito'
+  if (!agente || (saindo && largura !== 'janela')) return null // o painel lateral some na hora, como sempre
 
   // A junção é por ESPECIALIDADE — o id numérico do backend não tem
   // relação com o id string do escritório (ver guia-tecnico, PARTE 10).
@@ -60,7 +63,8 @@ export function PainelDoAgente({ agenteId, aoFechar }: Props) {
     <PainelAgente
       agente={agente}
       estado={backend?.estado}
-      largura={LARGURA_POR_AGENTE[agenteId] ?? 'estreito'}
+      largura={largura}
+      saindo={saindo}
       aoFechar={aoFechar}
       extra={
         <>

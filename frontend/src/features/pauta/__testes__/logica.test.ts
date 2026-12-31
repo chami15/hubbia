@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { agrupar, dataLocal, filtrar, motivoParaNaoApagar, moverFrente, nomeDaFrente, notasSoltas, prazoEmPalavras, problemaNoNomeDaFrente, resumoDaRodada } from '../logica'
+import { agrupar, dataLocal, filtrar, motivoParaNaoApagar, moverFrente, nomeDaFrente, notasSoltas, prazoEmPalavras, problemaNoNomeDaFrente, resumoDaRodada, resumoUrgente } from '../logica'
 
 const HOJE = new Date(2026, 10, 11, 22, 30) // 11/11, 22h30: de noite, onde o fuso costuma errar
 
@@ -41,6 +41,13 @@ describe('a lista de tarefas', () => {
     expect(filtrar(lista, 2, '').map((x) => x.titulo)).toEqual(['Dentista'])
     expect(filtrar(lista, 2, 'sonia')).toEqual([])
     expect(filtrar(lista, null, '  ')).toHaveLength(2)
+  })
+
+  it('o que tem pressa, em uma frase; exemplo e concluída não contam', () => {
+    expect(resumoUrgente([t('a', '2026-11-10'), t('b', '2026-11-11'), t('c', '2026-11-11'), t('d', '2026-11-12')], HOJE)).toBe('1 atrasada e 2 para hoje')
+    expect(resumoUrgente([t('a', '2026-11-08'), t('b', '2026-11-09')], HOJE)).toBe('2 atrasadas')
+    expect(resumoUrgente([t('b', '2026-11-11')], HOJE)).toBe('1 para hoje')
+    expect(resumoUrgente([t('ex', '2026-11-01', { exemplo: true }), t('ok', '2026-11-01', { status: 'feita' }), t('s', null)], HOJE)).toBeNull()
   })
 
   it('nome da área com maiúscula', () => expect(nomeDaFrente('faculdade')).toBe('Faculdade'))

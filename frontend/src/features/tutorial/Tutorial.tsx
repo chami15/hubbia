@@ -17,10 +17,13 @@ const LARGURA_CAIXA = 340
 
 function medir(alvo: Alvo, mundo: Mundo | null): Retangulo | null {
   if (alvo.tipo === 'sala') return mundo?.salaNaTela(alvo.agente) ?? null
-  const el = document.querySelector(`[data-tutorial="${alvo.chave}"]`)
-  if (!el) return null
-  const r = el.getBoundingClientRect()
-  return r.width && r.height ? { x: r.left, y: r.top, w: r.width, h: r.height } : null
+  const r = achar(alvo.chave)?.getBoundingClientRect()
+  return r ? { x: r.left, y: r.top, w: r.width, h: r.height } : null
+}
+
+/** O primeiro alvo que está na tela: a Pauta deixa a página de início montada e escondida atrás da página aberta. */
+function achar(chave: string): Element | undefined {
+  return [...document.querySelectorAll(`[data-tutorial="${chave}"]`)].find((el) => el.getClientRects().length > 0)
 }
 
 const iguais = (a: Retangulo | null, b: Retangulo | null) =>
@@ -55,7 +58,7 @@ export function Tutorial({ passo, mundo, aoAbrirPauta, aoAvancar, aoPular }: {
 
   // alvo fora da vista (tela pequena, lista abaixo da dobra): traz para dentro antes de apontar
   useEffect(() => {
-    if (p.alvo.tipo === 'elemento') document.querySelector(`[data-tutorial="${p.alvo.chave}"]`)?.scrollIntoView({ block: 'nearest' })
+    if (p.alvo.tipo === 'elemento') achar(p.alvo.chave)?.scrollIntoView({ block: 'nearest' })
   }, [p])
 
   const buraco = alvo ? recorte(alvo, tela) : null
